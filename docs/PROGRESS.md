@@ -26,9 +26,14 @@ Verified, and how:
   feature that is in neither the manual nor the request list could be
   missing from PARITY.md.
 
-Still open (none blocks stages 2 and 3): Q2 and Q3 printer models, Q4 Vyapar
-sample and scope, Q7 where updates are hosted, Q8 meaning of the Google
-Drive backup, Q18 size and colour model, Q19 monthly profit and expenses.
+Second round of answers (29 December 2026): Drive backup through "Send
+backup" only; receipt printer Posiflow KP307 UEWB; label printer make
+Hirobot; updates from a GitHub releases page; size and colour are optional
+product fields chosen at set-up (the app is a general billing machine);
+monthly profit as proposed.
+
+Still open: Q4 Vyapar sample and scope, Q3 label printer model, Q7 the name
+of the GitHub repository, and a yes for the Android downloads.
 
 ## Stage 2: skeleton, core rules, schema v1, data layer — in progress
 
@@ -55,12 +60,21 @@ Done:
     held bills; local tables for the print queue and the backup log.
   - `device.ts`: device id made once per install, bill letter A, B, C…
   - `totals.ts`: check and rebuild of the running totals.
+  - `context.ts`: `Ctx` (database, device, clock), `Actor`, `ShopError`
+    (a message fit to show), insert / update / soft-delete helpers that
+    write the stamps.
+  - Queries: `settings.ts` (defaults, save with old and new value logged,
+    `sizeAndColour` switch), `activity.ts`, `categories.ts`, `products.ts`
+    (create, change, delete, scan by code, search, pages, low stock),
+    `stock.ts` (movement, adjust, shelf count, history), `billNumbers.ts`
+    (`INV-A-2627-00001`, next and preview).
 
 Verified, and how:
 
 - `npm test` in `packages/core`: 82 files, 511 tests pass (Node 18, Vitest).
-- `npm test` in `packages/data`: 3 files, 45 tests pass against an in-memory
-  SQLite 3.49 through better-sqlite3. They cover the driver (rollback,
+- `npm test` in `packages/data`: 4 files, 69 tests pass against an in-memory
+  SQLite 3.49 through better-sqlite3. `tests/queries.test.ts` covers every
+  query listed above. The schema and driver tests cover the driver (rollback,
   queueing, nesting), migrations (fresh, repeat, later version, failed
   version, newer data, gaps), the phase-two rules on every shop table (UUID
   text id, stamps, soft delete, device id, whole-number money and
@@ -84,17 +98,29 @@ Not verified / not done yet:
   `dashboardView.ts`, `health.ts`, `staffPermissions.ts`, `reportCatalog.ts`
   and others; about 150 lines). They compile and their tests pass; they are
   to be pruned file by file.
-- No large sample database and no speed test yet.
+- Speed: `npm run speed` in `packages/data` builds a sample of 15,000
+  products, 3,000 customers, 400,000 bills, 1.2 million bill lines and 1.2
+  million stock movements, and times the queries on this computer
+  (29 December 2026): scan a barcode 5 ms; product search 10–23 ms
+  (name, several words, Manglish, part of a barcode, no match); product
+  pages 1–14 ms; low-stock list 13 ms; newest bills, a day, a month's
+  totals, a customer's bills, one bill, a product's history all under
+  2 ms. Limits in the script are a fifth of what a screen can bear, to
+  leave room for a phone. **Not measured on a phone**: that needs the
+  Android build. Making the sample takes about 80 s, so it is not part of
+  `npm test`.
 
 Next:
 
 1. Prune the delivery leftovers in `packages/core`.
-2. Queries in `packages/data` for the stage 3 tables (settings, users,
-   categories, products with stock, customers, bill numbers, saving a bill
-   in one transaction, held bills, activity log), each with tests. Port
-   `invoiceValidation` here.
-3. A generator for a large sample database (several years of bills) and
-   timing of list and search queries.
+2. Remaining queries for stage 3, each with tests: users and sign-in
+   (bcryptjs is in the npm cache), customers, saving a bill in one
+   transaction (port `invoiceValidation`; bill, lines, payments, stock
+   movements, customer ledger, bill number), held and parked bills, bill
+   lists. The core rules use numeric ids (`id: number` in `types.ts`); the
+   new ids are text, so the core types need `string` ids as the billing
+   rules are wired in.
+3. Add the bill and customer queries to the speed script.
 4. With a yes for the downloads: `apps/android` (React, Vite, Capacitor) and
    the Capacitor SQLite adapter.
 5. Commit, then stage 3.
@@ -126,6 +152,14 @@ Next:
   cover the case where the old phone is still in use.
 - With the device letter the bill prefix can be at most 3 characters to stay
   within 16 (`INV-A-2627-00001`). The old rule allowed 5.
+- Product search: the database picks up to 300 candidates with LIKE on the
+  names, codes and a stored loose-spelling key (`products.search_key`); the
+  old `productMatchScore` then orders them. Same results as the old
+  in-memory search, without loading every product.
+- A product with no barcode gets `BC` + the phone's letter + 7 random
+  characters (the old app used `BC` + 8).
+- The bill prefix setting defaults to `INV`; auto lock defaults to 2 minutes
+  on a phone (the old desktop default was never).
 - Schema version 1 is not frozen until the first install in the shop; later
   stages add their tables to it. After that, every change is a migration.
 

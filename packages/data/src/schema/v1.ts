@@ -223,6 +223,8 @@ CREATE TABLE products (
   style_code TEXT COLLATE NOCASE,
   size TEXT,
   colour TEXT,
+  -- Names and codes in a loose spelling, written by the data layer, so search is one indexed-free scan of a short column.
+  search_key TEXT NOT NULL DEFAULT '',
   active INTEGER NOT NULL DEFAULT 1,
   ${STAMPS}
 );

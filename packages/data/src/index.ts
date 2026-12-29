@@ -26,3 +26,16 @@ export async function openDatabase(db: SqlDriver, options: { deviceName?: string
   const device = await ensureDevice(db, options.deviceName, now)
   return { db, device, migration }
 }
+
+export * from './activity'
+export * from './billNumbers'
+export * from './categories'
+export * from './context'
+export * from './products'
+export * from './settings'
+export * from './stock'
+
+/** The context the queries take, for a database that has been opened. */
+export function shopContext(opened: OpenedDatabase, now: () => Date = () => new Date()): import('./context').Ctx {
+  return { db: opened.db, device: opened.device, now }
+}

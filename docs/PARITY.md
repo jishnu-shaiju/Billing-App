@@ -206,7 +206,7 @@ Changes that apply to every kept line and are not repeated below:
 
 - keep — Barcode stickers and shelf labels on the Bluetooth label printer; choose lines (name, Malayalam name, MRP, price, barcode number), size, direction and offset; test label.
 - keep — Default label size 50 × 25 mm.
-- ask (Q3) — Label printer make and model (decides the command language of the driver).
+- ask (Q3) — Label printer: the make is Hirobot; the model is still needed (decides the command language of the driver).
 - drop — Label printing through a Windows printer driver and its preview window.
 
 ## 13. Stock
@@ -318,7 +318,7 @@ Changes that apply to every kept line and are not repeated below:
 - keep — Home-screen reminder when no backup has left the phone for some days.
 - keep — Restore from a file on a new phone, checked before it replaces data; undo last restore.
 - keep — Automatic backups are kept in internal storage, `Documents/ShopBackups`. The Admin sets the backup password once at set-up; it is needed to restore.
-- ask (Q8) — Google Drive backup: by "Send backup" to the Drive app, or uploaded by the app itself.
+- keep — Google Drive backup by "Send backup": the share sheet opens and the owner picks Drive. Upload by the app itself waits for phase two.
 - drop — Automatic copy to a second folder; OneDrive and Dropbox folders.
 
 ## 20. Links, network, updates
@@ -328,7 +328,7 @@ Changes that apply to every kept line and are not repeated below:
 - drop — Phone app update handed out by the main computer.
 - drop — Web server for customer screen and price checker.
 - keep — New versions installed by hand from an APK file; the app shows its version.
-- ask (Q7) — Update check over the internet when the phone is online.
+- keep — Update check when the phone happens to be online: reads the newest version from a GitHub releases page and offers the download. The app works the same with no internet.
 
 ## 21. Existing data
 
@@ -338,14 +338,14 @@ Changes that apply to every kept line and are not repeated below:
 ## 22. Added by the owner on 29 December 2026 (dress stock, accounts)
 
 - keep — Dress name, photo, code: covered by the product name, photo and code/barcode (section 11).
-- ask (Q18) — Size and colour on a product.
+- keep — Size and colour on a product, as optional fields switched on at set-up (and in Settings). The app is a general billing machine; with the option off the fields are not shown.
 - keep — Purchase price and selling price (section 11).
 - keep — Stock goes down by itself when sold; low stock alert (sections 3 and 13).
 - keep — Daily expenses: cash out with a reason, expense limits (section 7).
-- ask (Q19) — Expenses not paid from the drawer (paid by UPI or from the bank).
+- keep — Expenses not paid from the drawer (UPI, bank): entered as an expense, counted in profit, not in the drawer.
 - keep — Supplier details (section 14).
 - keep — Customer credit (കടം): khata, dues, reminders (section 10).
-- ask (Q19) — Monthly profit: one figure for the month.
+- keep — Monthly profit: sales without GST − purchase cost of the goods sold − wastage − expenses.
 - keep — Excel and PDF reports (section 17).
 
 ---
@@ -383,17 +383,18 @@ Changes that apply to every kept line and are not repeated below:
 - **Cash drawer (Q11)** code is built now (it is one printer command) and
   stays switched off in Settings.
 
+## Second round of answers (29 December 2026)
+
+| Q | Answer | Result |
+| --- | --- | --- |
+| 8 | (a) now | "Send backup" to the Drive app; automatic upload with phase two |
+| 2 | Posiflow KP307 UEWB | 80 mm ESC/POS over Bluetooth; to be confirmed with the phone checklist |
+| 3 | Hirobot | Model still needed |
+| 7 | GitHub releases page | Update check kept; the repository name is needed when it is built |
+| 18 | General billing machine; size and colour are optional product fields chosen at set-up | Built as a setting. Each size and colour of an item is its own product line with its own stock and barcode, sharing a style code (the proposal, not contradicted) |
+| 19 | As suggested | Profit formula as proposed; expenses outside the drawer can be entered |
+
 ## Still open
-
-None of these blocks stage 2 (skeleton, rules, schema) or stage 3 (sign-in,
-products, billing, receipt, backup).
-
-**Q3. Label printer make and model.** Needed before the label driver is
-written (stage 5): it decides between TSPL, ZPL, CPCL and ESC/POS.
-
-**Q2. Receipt printer make and model.** Not needed to build (80 mm ESC/POS
-is assumed), but needed for the phone checklist, and to know whether it is
-Bluetooth Classic or Bluetooth LE.
 
 **Q4. Vyapar import.** Two things are needed:
 1. What to bring over: (a) items with stock and prices, customers and
@@ -404,31 +405,13 @@ Bluetooth Classic or Bluetooth LE.
    seeing the real format. The file holds shop data: put it outside the
    repository.
 
-**Q7. Online update check.** The app can ask a web address for the newest
-version number when the phone happens to be online, and offer the download.
-That needs somewhere to host the APK and a small version file. Where would
-that be (a GitHub releases page, as the old application uses, or another
-place)? Until this is answered only the manual APK install is built.
+**Q3. Label printer model.** "Hirobot" is the make. The model number (on the
+sticker under the printer) decides between TSPL, ZPL, CPCL and ESC/POS.
+Needed before stage 5.
 
-**Q8. Google Drive backup.** Two possible meanings:
-- (a) "Send backup" opens the share sheet and the owner picks Google Drive.
-  One tap by a person, no Google sign-in inside the app, no network code.
-  This is what the brief describes.
-- (b) The app uploads every daily backup to Drive by itself. That needs a
-  Google sign-in inside the app, a Google Cloud project and network code,
-  which the brief rules out for phase one.
-Recommended: (a) now, with the home-screen reminder; (b) with phase two.
+**Q7. GitHub repository for releases.** Its name is needed when the update
+check is built (stage 5). It must be a public repository, or the phone
+cannot read it without a secret.
 
-**Q18. Size and colour.** Recommended: each size-and-colour of a dress is
-its own product line with its own stock, barcode and low-stock alert, and
-the lines of one dress share a style code and photo. The product form gets
-"Size" and "Colour" boxes and an "Add sizes and colours" step that makes the
-lines in one go (S, M, L × Red, Blue). The bill, receipt and reports show
-"Kurti · M · Red". Stock by size and colour is then exact. Is that right?
-And is this for the same shop as the supermarket, or a separate dress shop?
-
-**Q19. Monthly profit and expenses.** Proposed figure for a month:
-sales (without GST) − purchase cost of the goods sold − wastage − expenses.
-The old application records an expense only as cash taken from the drawer.
-Should an expense paid by UPI or from the bank also be entered (so it counts
-in the profit but not in the drawer)?
+**Downloads.** A yes is still needed for the Capacitor plugins and the first
+Android build (asked on 29 December 2026).
