@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { getSettings, type Actor, type SignedInUser } from '@shop/data'
+import { BACK_LEVEL, useBack } from '../back'
 import { dailyBackupIfDue } from '../flows/backup'
 import { useLang } from '../lang'
 import type { Shop } from '../platform/boot'
@@ -53,6 +54,8 @@ export function Main({ shop, user, onSignOut, onUser }: { shop: Shop; user: Sign
   }, [shop, user.fullName])
 
   const go = useCallback((next: Tab) => setTab(next), [])
+  // The phone's back from any other tab comes home; from Home it leaves the app.
+  useBack(!locked && tab !== 'home' ? () => setTab('home') : undefined, BACK_LEVEL.tabs)
   const session: Session = { shop, user, actor: { id: user.id, name: user.fullName }, go }
 
   if (locked) {

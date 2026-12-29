@@ -26,19 +26,29 @@ export function Customers({ session }: { session: Session }) {
 
   return (
     <Screen title={t('Customers')} action={<button type="button" className="chip" onClick={() => setOpen('new')}>{t('Add')}</button>}>
-      {totals.value && <p className="tile">{t('Customers owe')} <strong>{rupees(totals.value.owed)}</strong> · {t('{count} customers', { count: totals.value.owing })}</p>}
+      {totals.value && (
+        <div className={`tile across${totals.value.owed > 0 ? ' info' : ''}`}>
+          <span>{t('Customers owe')}</span>
+          <strong>{rupees(totals.value.owed)}</strong>
+          <small>{t('{count} customers', { count: totals.value.owing })}</small>
+        </div>
+      )}
       <div className="find">
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Name or phone')} aria-label={t('Find a customer')} />
-        <label className="check"><input type="checkbox" checked={owing} onChange={(e) => setOwing(e.target.checked)} /><span>{t('Owing only')}</span></label>
+      </div>
+      <div className="chips">
+        <button type="button" className={owing ? '' : 'on'} aria-pressed={!owing} onClick={() => setOwing(false)}>{t('All')}</button>
+        <button type="button" className={owing ? 'on' : ''} aria-pressed={owing} onClick={() => setOwing(true)}>{t('Owing only')}</button>
       </div>
       <Problem text={list.error} />
-      <button type="button" onClick={() => setTools(true)}>{t('Over the limit, birthdays, not seen, duplicates')}</button>
+      <button type="button" className="row link" onClick={() => setTools(true)}><span>{t('Over the limit, birthdays, not seen, duplicates')}</span><b aria-hidden="true">›</b></button>
       <div className="list">
         {(list.value ?? []).map((customer) => (
           <button key={customer.id} type="button" className="row" onClick={() => setOpen(customer.id)}>
-            <span><strong>{customer.name}</strong><small>{[customer.phone, customer.area].filter(Boolean).join(' · ')}</small></span>
-            {customer.balance > 0 && <span className="owes">{rupees(customer.balance)}</span>}
-            {customer.balance < 0 && <span className="hint">{t('advance {amount}', { amount: rupees(-customer.balance) })}</span>}
+            <i className="face" aria-hidden="true">{customer.name.trim().charAt(0).toUpperCase()}</i>
+            <span className="grow-text"><strong>{customer.name}</strong><small>{[customer.phone, customer.area].filter(Boolean).join(' · ')}</small></span>
+            {customer.balance > 0 && <span className="badge bad">{rupees(customer.balance)}</span>}
+            {customer.balance < 0 && <span className="badge good">{t('advance {amount}', { amount: rupees(-customer.balance) })}</span>}
           </button>
         ))}
         {list.value && list.value.length === 0 && <p className="hint center">{t('Nothing found.')}</p>}
@@ -75,16 +85,16 @@ function CustomerView({ session, id, onClose }: { session: Session; id: string; 
 
   return (
     <Screen title={customer.name} onBack={onClose} action={<button type="button" className="chip" onClick={() => setEditing(true)}>{t('Change')}</button>}>
-      <div className={`tile ${customer.balance > 0 ? 'warn-tile' : ''}`}>
+      <div className={`tile across ${customer.balance > 0 ? 'bad' : customer.balance < 0 ? 'good' : ''}`}>
         <span>{customer.balance >= 0 ? t('Owes') : t('Advance with the shop')}</span>
         <strong>{rupees(Math.abs(customer.balance), true)}</strong>
         <small>{[customer.phone, customer.area, customer.creditLimit > 0 ? t('limit {amount}', { amount: rupees(customer.creditLimit) }) : ''].filter(Boolean).join(' · ')}</small>
       </div>
       <button type="button" className="primary" onClick={() => setSheet('pay')}>{t('Money received')}</button>
-      <button type="button" onClick={() => setCredit(true)}>{t('Dues and follow-up')}</button>
-      <div className="pair">
+      <div className="acts">
+        <button type="button" onClick={() => setCredit(true)}>{t('Dues and follow-up')}</button>
         {customer.balance > 0 && <button type="button" onClick={remind}>{t('Send a reminder')}</button>}
-        {customer.balance > 0 && user.role !== 'Cashier' && <button type="button" onClick={() => setSheet('writeoff')}>{t('Write off')}</button>}
+        {customer.balance > 0 && user.role !== 'Cashier' && <button type="button" className="danger" onClick={() => setSheet('writeoff')}>{t('Write off')}</button>}
         {customer.balance < 0 && can(user, 'customers') && <button type="button" onClick={() => setSheet('refund')}>{t('Pay the advance back')}</button>}
       </div>
       {(data.value?.open.length ?? 0) > 0 && (

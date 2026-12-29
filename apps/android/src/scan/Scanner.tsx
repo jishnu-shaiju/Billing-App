@@ -1,3 +1,4 @@
+import { BACK_LEVEL, useBack } from '../back'
 import { useEffect, useRef, useState } from 'react'
 import { BarcodeDetector, prepareZXingModule, type BarcodeFormat } from 'barcode-detector/ponyfill'
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url'
@@ -92,6 +93,7 @@ export function Scanner({ formats = PRODUCT_CODES, hint, onRead, onClose, note }
   read.current = onRead
   const close = useRef(onClose)
   close.current = onClose
+  useBack(onClose, BACK_LEVEL.camera)
   const [problem, setProblem] = useState('')
   const [canTorch, setCanTorch] = useState(false)
   const [torch, setTorch] = useState(false)

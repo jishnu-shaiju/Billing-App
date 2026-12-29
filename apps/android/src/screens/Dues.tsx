@@ -209,7 +209,7 @@ function AgeBar({ age }: { age: Ageing }) {
   return (
     <section aria-label={t('By age of the bill')}>
       {total > 0 && (
-        <div style={{ display: 'flex', height: 14, borderRadius: 7, overflow: 'hidden', background: '#e5e7eb' }} aria-hidden="true">
+        <div style={{ display: 'flex', height: 14, borderRadius: 7, overflow: 'hidden', background: 'var(--line)' }} aria-hidden="true">
           {AGE_PARTS.filter((part) => age[part.key] > 0).map((part) => <div key={part.key} style={{ width: `${(age[part.key] / total) * 100}%`, background: part.colour }} />)}
         </div>
       )}

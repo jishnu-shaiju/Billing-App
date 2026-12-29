@@ -173,3 +173,13 @@ printer. This section finds out whether the printer speaks TSPL at all.
      width, height and gap with a ruler and report them.
    - The barcode prints but does not scan: send a close photo of the bars.
    - The app shows an error: send the exact words.
+
+## I. Back gesture, dark mode and the new look
+
+1. Open More › Stock › Stock table. Swipe back from the edge of the screen (or press the back button). Expect: Stock, then More. One more back: Home. One more: the app goes to the background, it does not close a bill.
+2. On Bill, add an item, tap Pay, then go back. Expect: only the Pay sheet closes; the items are still on the bill.
+3. On Bill, tap Scan, then go back. Expect: only the camera closes.
+4. Lock the app (the lock at the top of Home), then go back. Expect: the lock screen stays.
+5. More › Display › Dark. Expect: every page turns dark at once, the status bar too. Close and open the app: still dark.
+6. More › Display › Phone setting, then switch the phone itself between light and dark. Expect: the app follows.
+7. Home on your phone: say whether everything fits on one screen without scrolling, and whether any text is cut or overlapping (send a screenshot if so). Do the same for Customers, a customer's page, and Products in Malayalam.

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ShopError } from '@shop/data'
+import { BACK_LEVEL, useBack } from './back'
 import { useLang } from './lang'
 
 /** ₹1,23,456.50 — whole rupees lose the paise. */
@@ -72,6 +73,7 @@ export function useAction(): { busy: boolean; error: string; setError: (text: st
 /** A screen with a title bar and a way back. */
 export function Screen({ title, onBack, action, children, foot }: { title: string; onBack?: () => void; action?: ReactNode; children: ReactNode; foot?: ReactNode }) {
   const { t } = useLang()
+  useBack(onBack)
   return (
     <div className="screen">
       <header className="bar">
@@ -88,12 +90,13 @@ export function Screen({ title, onBack, action, children, foot }: { title: strin
 /** A panel that slides over the screen for one small job. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const { t } = useLang()
+  useBack(onClose, BACK_LEVEL.sheet)
   return (
     <div className="sheet-back" role="dialog" aria-modal="true" aria-label={title}>
       <div className="sheet">
         <header className="bar">
           <h2>{title}</h2>
-          <button type="button" className="quiet" onClick={onClose}>{t('Close')}</button>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('Close')}>✕</button>
         </header>
         <div className="sheet-body">{children}</div>
       </div>
@@ -115,3 +118,18 @@ export function NumberInput({ value, onChange, label, min, step, autoFocus, plac
 }
 
 export const toNumber = (text: string): number => (text.trim() === '' ? 0 : Number(text))
+
+/** A few choices shown as chips to tap, instead of a drop-down. */
+export function Chips({ label, value, options, onChange, wrap = true, children }: { label: string; value: string; options: { value: string; label: string; tone?: string }[]; onChange: (value: string) => void; wrap?: boolean; children?: ReactNode }) {
+  return (
+    <div className="chip-field" role="group" aria-label={label}>
+      <span className="chip-label">{label}</span>
+      <div className={`chips${wrap ? ' wrap' : ''}`}>
+        {options.map((option) => (
+          <button key={option.value} type="button" className={`${option.tone ?? ''}${value === option.value ? ' on' : ''}`} aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.label}</button>
+        ))}
+        {children}
+      </div>
+    </div>
+  )
+}

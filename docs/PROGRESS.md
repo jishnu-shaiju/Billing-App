@@ -396,3 +396,21 @@ awaited before the app is used in the shop.
 
 The Malayalam was written by the developer's tools and should be read by a
 native speaker before the shop uses it.
+
+## Look and feel pass (29 Dec 2026)
+
+Built:
+- The phone's back button and back gesture: `apps/android/src/back.ts`. The camera answers first, then a sheet, then a page with a way back, then the tabs (back to Home); with nothing left the app goes to the background. Uses `@capacitor/app`.
+- Light and dark: all colours are variables in `app.css`; the choice (Phone setting / Light / Dark) is in More › Display and is kept on the phone (`theme.ts`).
+- Colours carry meaning everywhere: teal = do it, red = danger or out of stock, amber = look at this, blue = money customers owe / good to know, green = fine or paid, violet = people and what the shop owes.
+- Home fits one screen: sales and New bill in one card, the most serious warning with the rest folded under "N more to look at", six small tiles, one card that switches between the last 7 days (bars to tap) and today's best sellers. The quick-action buttons were dropped (the tabs do the same).
+- Bill: amount above the stepper so long names have room, a plus on each search result with how many are already on the bill, a clear button in the search box, an empty-bill picture.
+- Products: category, GST %, unit and stock reason are chips to tap instead of drop-downs; stock shows as a coloured badge.
+- Customers: owing filter as chips, initials, amounts as badges, action buttons on an even grid (this was where text and boxes ran into each other).
+- More: a grid of named icons in groups (Selling, Money, Stock and buying, People, The shop) in place of one long list.
+
+Decided myself: no figures or rules changed, only how they are shown. Icons are emoji, so nothing was downloaded.
+
+Checked: every main page and every page under More was rendered at phone width in light and dark and looked at (`apps/android/tests/shots.test.tsx`, runs only with `SHOTS=<folder>`). Tests for the back order and the theme choice: `apps/android/tests/back.test.tsx`.
+
+Could not be tested here: the back gesture and dark mode on a real phone, and how the Malayalam text fits the new tiles. Checklist section I.

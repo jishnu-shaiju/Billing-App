@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useState } from 'react'
 import {
   bestSellers, cashCloseReminder, countProducts, customerTiles, customerTotals, expiryWarnings, getSettings, localDay, openCashDaySummary, pendingPrintJobs, returnTotals, salesByDay, salesTotals, setupList,
   stockTableTotals, supplierTotals,
@@ -12,12 +12,6 @@ import type { Session, Tab } from './Main'
 type Level = 'bad' | 'warn' | 'info'
 interface Attention { id: string; level: Level; text: string; to: Tab }
 
-// Red for what must be put right now, blue for what is only good to know; amber is the app's own "alert" look.
-const LOOK: Record<Level, CSSProperties | undefined> = {
-  bad: { background: '#fee2e2', borderColor: '#ef4444', color: '#7f1d1d' },
-  warn: undefined,
-  info: { background: '#dbeafe', borderColor: '#3b82f6', color: '#1e3a8a' },
-}
 const ORDER: Record<Level, number> = { bad: 0, warn: 1, info: 2 }
 
 /** Today at a glance, and what needs attention: backups, receipts that did not print, the register day, stock, money owed. */
@@ -26,6 +20,9 @@ export function Home({ session, onLock }: { session: Session; onLock: () => void
   const { shop, user, go } = session
   const seesReports = can(user, 'reports')
   const seesSuppliers = can(user, 'suppliers')
+  const [allAttention, setAllAttention] = useState(false)
+  const [chart, setChart] = useState<'week' | 'best'>('week')
+  const [picked, setPicked] = useState<string | null>(null)
   const { value, error } = useLoad(async () => {
     const today = localDay(shop.ctx.now())
     const settings = await getSettings(shop.ctx)
@@ -59,66 +56,78 @@ export function Home({ session, onLock }: { session: Session; onLock: () => void
     if (value.setup && !value.setup.complete) add('setup', 'info', t('Setting up the shop: {done} of {total} done. See More › Settings.', { done: value.setup.done, total: value.setup.total }), 'more')
     attention.sort((a, b) => ORDER[a.level] - ORDER[b.level])
   }
-  const most = Math.max(1, ...(value?.week ?? []).map((day) => day.total))
-  const weekday = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' })
+  const week = value?.week ?? []
+  const most = Math.max(1, ...week.map((day) => day.total))
+  const dayName = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short' })
+  const weekday = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+  const shownDay = week.find((day) => day.day === picked) ?? week[week.length - 1]
+  const shownAttention = allAttention ? attention : attention.slice(0, 1)
+  const lowOrOut = value ? value.stock.low + value.stock.out : 0
 
   return (
     <div className="screen">
       <header className="bar">
         <h1>{value?.settings.storeName || t('Shop Billing')}</h1>
         <LanguageSwitch />
+        <button type="button" className="icon-btn" aria-label={t('Lock')} onClick={onLock}>🔒</button>
       </header>
       <div className="body">
-        <p className="hint">{t('Signed in as {name}', { name: user.fullName })} · {t(user.role)}</p>
         <Problem text={error} />
         {value && (
           <>
+            <div className="hero">
+              <button type="button" className="hero-sales" onClick={() => go('bills')}>
+                <span>{t('Sales today')}</span>
+                <strong>{rupees(value.sales.total)}</strong>
+                <small>{t('{count} bills', { count: value.sales.bills })} · {t('Cash')} {rupees(value.sales.byMethod.cash ?? 0)} · {t('UPI')} {rupees(value.sales.byMethod.upi ?? 0)} · {t('Card')} {rupees(value.sales.byMethod.card ?? 0)}</small>
+              </button>
+              <button type="button" className="hero-go" onClick={() => go('sale')}>{t('New bill')}</button>
+            </div>
             {attention.length > 0 && (
-              <section aria-label={t('Needs attention')} className="list">
-                {attention.map((item) => <button key={item.id} type="button" className="alert" style={LOOK[item.level]} onClick={() => go(item.to)}>{item.text}</button>)}
+              <section aria-label={t('Needs attention')} className="list tight">
+                {shownAttention.map((item) => <button key={item.id} type="button" className={`alert${item.level === 'warn' ? '' : ` ${item.level}`}`} onClick={() => go(item.to)}>{item.text}</button>)}
+                {attention.length > 1 && (
+                  <button type="button" className="more-link" aria-expanded={allAttention} onClick={() => setAllAttention(!allAttention)}>
+                    {allAttention ? t('Show less') : t('{count} more to look at', { count: attention.length - 1 })}
+                  </button>
+                )}
               </section>
             )}
-            <button type="button" className="primary big" onClick={() => go('sale')}>{t('New bill')}</button>
-            <section className="tiles">
-              <button type="button" className="tile" onClick={() => go('bills')}><span>{t('Sales today')}</span><strong>{rupees(value.sales.total)}</strong><small>{t('{count} bills', { count: value.sales.bills })}</small></button>
-              <div className="tile"><span>{t('Cash')}</span><strong>{rupees(value.sales.byMethod.cash ?? 0)}</strong><small>{t('UPI')} {rupees(value.sales.byMethod.upi ?? 0)} · {t('Card')} {rupees(value.sales.byMethod.card ?? 0)}</small></div>
-              <button type="button" className="tile" onClick={() => go('more')}><span>{t('Cash in drawer')}</span><strong>{value.drawer ? rupees(value.drawer.expectedCash) : '—'}</strong><small>{value.drawer ? t('since {when}', { when: shortTime(value.drawer.session.openedAt) }) : t('The day is not open')}</small></button>
+            <section className="tiles three">
+              <button type="button" className={`tile${value.drawer ? ' good' : ''}`} onClick={() => go('more')}><span>{t('Cash in drawer')}</span><strong>{value.drawer ? rupees(value.drawer.expectedCash) : '—'}</strong><small>{value.drawer ? t('since {when}', { when: shortTime(value.drawer.session.openedAt) }) : t('The day is not open')}</small></button>
+              <button type="button" className={`tile${value.customers.owed > 0 ? ' info' : ''}`} onClick={() => go('customers')}><span>{t('Customers owe')}</span><strong>{rupees(value.customers.owed)}</strong><small>{t('{count} customers', { count: value.customers.owing })}</small></button>
+              {value.suppliers && <button type="button" className={`tile${value.suppliers.owed > 0 ? ' violet' : ''}`} onClick={() => go('more')}><span>{t('The shop owes')}</span><strong>{rupees(value.suppliers.owed)}</strong><small>{t('{count} suppliers', { count: value.suppliers.owing })}</small></button>}
               <button type="button" className="tile" onClick={() => go('more')}><span>{t('Returns today')}</span><strong>{rupees(value.returns.value)}</strong><small>{t('{count} returns', { count: value.returns.count })}</small></button>
-              <button type="button" className="tile" onClick={() => go('customers')}><span>{t('Customers owe')}</span><strong>{rupees(value.customers.owed)}</strong><small>{t('{count} customers', { count: value.customers.owing })}</small></button>
-              {value.suppliers && <button type="button" className="tile" onClick={() => go('more')}><span>{t('The shop owes')}</span><strong>{rupees(value.suppliers.owed)}</strong><small>{t('{count} suppliers', { count: value.suppliers.owing })}</small></button>}
-              <button type="button" className={`tile${value.stock.low + value.stock.out > 0 ? ' warn-tile' : ''}`} onClick={() => go('products')}><span>{t('Low or out')}</span><strong>{value.stock.low + value.stock.out}</strong><small>{t('{low} low · {out} out', { low: value.stock.low, out: value.stock.out })} · {t('{count} products', { count: value.products.active })}</small></button>
-              <button type="button" className={`tile${value.expiry.expired.length > 0 ? ' warn-tile' : ''}`} onClick={() => go('more')}><span>{t('Expiring within {days} days', { days: value.expiry.withinDays })}</span><strong>{value.expiry.expiringSoon.length}</strong><small>{t('{count} past the date', { count: value.expiry.expired.length })}</small></button>
+              <button type="button" className={`tile${value.stock.out > 0 ? ' bad' : lowOrOut > 0 ? ' warn-tile' : ''}`} onClick={() => go('products')}><span>{t('Low or out')}</span><strong>{lowOrOut}</strong><small>{t('{low} low · {out} out', { low: value.stock.low, out: value.stock.out })}</small></button>
+              <button type="button" className={`tile${value.expiry.expired.length > 0 ? ' bad' : value.expiry.expiringSoon.length > 0 ? ' warn-tile' : ''}`} onClick={() => go('more')}><span>{t('Expiring within {days} days', { days: value.expiry.withinDays })}</span><strong>{value.expiry.expiringSoon.length}</strong><small>{t('{count} past the date', { count: value.expiry.expired.length })}</small></button>
             </section>
-            {value.best.length > 0 && (
-              <>
-                <h2>{t('Best sellers today')}</h2>
-                <dl className="sums">
-                  {value.best.map((item) => <div key={item.productId ?? item.name} className="sum-row"><dt>{item.name} × {qty(item.quantity)}</dt><dd>{rupees(item.total)}</dd></div>)}
-                </dl>
-              </>
-            )}
-            {value.week.length > 0 && (
-              <>
-                <h2>{t('Last 7 days')}</h2>
-                <dl className="sums">
-                  {value.week.map((day) => (
-                    <div key={day.day} className="sum-row">
-                      <dt>{weekday(day.day)} <span aria-hidden="true" style={{ display: 'inline-block', verticalAlign: 'middle', height: 8, borderRadius: 4, background: '#93c5fd', width: `${Math.round((day.total / most) * 45)}vw` }} /></dt>
-                      <dd>{rupees(day.total)}</dd>
+            {(week.length > 0 || value.best.length > 0) && (
+              <section className="card">
+                <div className="seg" role="group">
+                  <button type="button" className={chart === 'week' ? 'on' : ''} aria-pressed={chart === 'week'} onClick={() => setChart('week')}>{t('Last 7 days')}</button>
+                  <button type="button" className={chart === 'best' ? 'on' : ''} aria-pressed={chart === 'best'} onClick={() => setChart('best')}>{t('Best sellers today')}</button>
+                </div>
+                {chart === 'week' && week.length > 0 && (
+                  <>
+                    <div className="bars">
+                      {week.map((day, index) => (
+                        <button key={day.day} type="button" className={`${index === week.length - 1 ? 'today' : ''}${shownDay?.day === day.day ? ' on' : ''}`} aria-label={`${weekday(day.day)} ${rupees(day.total)}`} aria-pressed={shownDay?.day === day.day} onClick={() => setPicked(day.day)}>
+                          <i style={{ height: `${Math.max(4, Math.round((day.total / most) * 100))}%` }} />
+                          <span>{dayName(day.day)}</span>
+                        </button>
+                      ))}
                     </div>
-                  ))}
-                </dl>
-              </>
+                    {shownDay && <p className="bars-note"><span>{weekday(shownDay.day)}</span><strong>{rupees(shownDay.total)}</strong></p>}
+                  </>
+                )}
+                {chart === 'best' && (value.best.length > 0
+                  ? <dl className="sums flat">{value.best.map((item) => <div key={item.productId ?? item.name} className="sum-row"><dt>{item.name} × {qty(item.quantity)}</dt><dd>{rupees(item.total)}</dd></div>)}</dl>
+                  : <p className="hint center">{t('Nothing sold yet today.')}</p>)}
+              </section>
             )}
-            <h2>{t('Quick actions')}</h2>
-            <div className="pair">
-              <button type="button" onClick={() => go('bills')}>{t('Bills')}</button>
-              <button type="button" onClick={() => go('products')}>{t('Find a product')}</button>
-              <button type="button" onClick={() => go('customers')}>{t('Find a customer')}</button>
-            </div>
           </>
         )}
-        <button type="button" className="quiet" onClick={onLock}>{t('Lock')}</button>
+        <p className="hint center">{t('Signed in as {name}', { name: user.fullName })} · {t(user.role)}</p>
       </div>
     </div>
   )

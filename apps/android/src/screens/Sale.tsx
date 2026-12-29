@@ -10,7 +10,7 @@ import { isSeniorUser } from '../can'
 import { pendingExchange, setPendingExchange, type PendingExchange } from '../flows/exchange'
 import { printBill, type PrintOutcome } from '../flows/print'
 import { useLang } from '../lang'
-import { NumberInput, Problem, qty, rupees, Sheet, toNumber, useAction, useLoad } from '../ui'
+import { Chips, NumberInput, Problem, qty, rupees, Sheet, toNumber, useAction, useLoad } from '../ui'
 import type { Session } from './Main'
 
 const Scanner = lazy(() => import('../scan/Scanner').then((m) => ({ default: m.Scanner })))
@@ -149,6 +149,8 @@ export function Sale({ session, active }: { session: Session; active: boolean })
     setCart((now) => ({ ...now, lines: patch === null ? now.lines.filter((l) => l.key !== key) : now.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) }))
   }
 
+  const inCart = (productId: string) => cart.lines.reduce((sum, line) => (line.productId === productId ? sum + line.quantity : sum), 0)
+
   function step(line: CartLine, by: number) {
     const next = Math.round((line.quantity + by) * 1000) / 1000
     change(line.key, next <= 0 ? null : { quantity: next })
@@ -193,10 +195,11 @@ export function Sale({ session, active }: { session: Session; active: boolean })
       <header className="bar">
         <h1>{t('Bill')}</h1>
         {(waiting.value?.length ?? 0) > 0 && <button type="button" className="chip" onClick={() => setSheet('waiting')}>{t('Waiting ({count})', { count: waiting.value?.length ?? 0 })}</button>}
-        <button type="button" className="chip" onClick={() => setSheet('customer')}>{cart.customerName ?? t('Customer')}</button>
+        <button type="button" className={`chip${cart.customerName ? ' picked' : ''}`} onClick={() => setSheet('customer')}><span aria-hidden="true">👤 </span>{cart.customerName ?? t('Customer')}</button>
       </header>
       <form className="find" onSubmit={submitSearch}>
         <input ref={searchBox} value={search} onChange={(e) => { setSearch(e.target.value); setNote(null) }} placeholder={t('Name or code')} aria-label={t('Find a product')} enterKeyHint="search" autoCapitalize="none" autoCorrect="off" />
+        {search !== '' && <button type="button" className="icon-btn" aria-label={t('Clear')} onClick={() => { setSearch(''); setNote(null); searchBox.current?.focus() }}>✕</button>}
         <button type="button" className="primary" onClick={() => setScanning(true)}>{t('Scan')}</button>
       </form>
       {exchange && (
@@ -211,14 +214,15 @@ export function Sale({ session, active }: { session: Session; active: boolean })
           {results.map((product) => (
             <button key={product.id} type="button" className="row" onClick={() => add(product)}>
               <span><strong>{product.name}</strong><small>{[product.size, product.colour, product.barcode].filter(Boolean).join(' · ')}{product.trackStock ? ` · ${t('Stock {qty}', { qty: qty(product.stock) })}` : ''}</small></span>
-              <span>{rupees(product.sellingPrice)}</span>
+              <span className="right">{rupees(product.sellingPrice)}{inCart(product.id) > 0 && <small className="paid">{t('{qty} on the bill', { qty: qty(inCart(product.id)) })}</small>}</span>
+              <b className="plus" aria-hidden="true">+</b>
             </button>
           ))}
         </div>
       ) : (
         <div className="body list">
           {search.trim().length >= 2 && <p className="hint">{t('Nothing found.')}</p>}
-          {cart.lines.length === 0 && search.trim().length < 2 && <p className="hint center">{t('Scan a barcode or type a name to start the bill.')}</p>}
+          {cart.lines.length === 0 && search.trim().length < 2 && <div className="empty"><i aria-hidden="true">🛒</i><p>{t('Scan a barcode or type a name to start the bill.')}</p></div>}
           {cart.lines.map((line, index) => (
             <div key={line.key} className="line">
               <button type="button" className="line-name" onClick={() => setEditing(line)}>
@@ -231,17 +235,19 @@ export function Sale({ session, active }: { session: Session; active: boolean })
                 {math.lineOffers[index] && <small className="paid">{t('Offer: {name}, less {amount}', { name: math.lineOffers[index]!.name, amount: rupees(math.lineOffers[index]!.discount) })}</small>}
                 {math.lineHints[index] && <small className="owes">{t(math.lineHints[index]!.template, math.lineHints[index]!.vars)}</small>}
               </button>
+              <div className="line-end">
+              <span className="amount">{rupees(totals.lines[index]?.total ?? 0)}</span>
               <div className="stepper">
-                <button type="button" onClick={() => step(line, -1)} aria-label={t('One less of {name}', { name: line.name })}>−</button>
+                <button type="button" className={line.quantity <= 1 ? 'last' : ''} onClick={() => step(line, -1)} aria-label={t('One less of {name}', { name: line.name })}>−</button>
                 <button type="button" className="qty" onClick={() => setEditing(line)} aria-label={t('Quantity of {name}', { name: line.name })}>{qty(line.quantity)}</button>
                 <button type="button" onClick={() => step(line, 1)} aria-label={t('One more of {name}', { name: line.name })}>+</button>
               </div>
-              <span className="amount">{rupees(totals.lines[index]?.total ?? 0)}</span>
+              </div>
             </div>
           ))}
           {math.billOffer && <p className="paid">{t('Offer: {name}, less {amount}', { name: math.billOffer.name, amount: rupees(math.billOffer.discount) })}</p>}
           {math.billHint && cart.lines.length > 0 && <p className="hint">{t(math.billHint.template, math.billHint.vars)}</p>}
-          <button type="button" className="quiet" onClick={() => setSheet('custom')}>{t('Add an item that is not in Products')}</button>
+          <button type="button" className="dashed" onClick={() => setSheet('custom')}>{t('Add an item that is not in Products')}</button>
         </div>
       )}
       <footer className="foot total-bar">
@@ -322,7 +328,7 @@ function CustomSheet({ defaultGst, onClose, onAdd }: { defaultGst: number; onClo
         <label>{t('Name')}<input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required autoFocus /></label>
         <NumberInput label={t('Price for one')} value={price} onChange={setPrice} />
         <NumberInput label={t('Quantity')} value={quantity} onChange={setQuantity} />
-        <label>{t('GST %')}<select value={gst} onChange={(e) => setGst(e.target.value)}>{[0, 3, 5, 12, 18, 28].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}</select></label>
+        <Chips label={t('GST %')} value={gst} onChange={setGst} options={[0, 3, 5, 12, 18, 28].map((rate) => ({ value: String(rate), label: `${rate}%` }))} />
         <button className="primary" type="submit">{t('Add to the bill')}</button>
       </form>
     </Sheet>

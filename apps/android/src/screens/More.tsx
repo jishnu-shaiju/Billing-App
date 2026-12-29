@@ -9,6 +9,7 @@ import { can, isAdmin } from '../can'
 import { backupState, makeBackup, sendBackup, shareExisting, thinBackups } from '../flows/backup'
 import { printRegisterReport, printTest, retryPrintJob } from '../flows/print'
 import { LanguageSwitch, useLang } from '../lang'
+import { savedTheme, setTheme, type Theme } from '../theme'
 import type { PairedPrinter, PrinterStatus } from '../platform/types'
 import { NumberInput, Problem, Screen, shortTime, toNumber, useAction, useLoad } from '../ui'
 import { fingerprintOn, setFingerprint } from './Lock'
@@ -36,6 +37,7 @@ export function More({ session, onSignOut, onLock, onUser }: { session: Session;
   const { user, shop } = session
   const [page, setPage] = useState<Page>('menu')
   const back = () => setPage('menu')
+  const [theme, setThemeNow] = useState<Theme>(savedTheme())
 
   if (page === 'dues') return <Dues session={session} onBack={back} />
   if (page === 'stock') return <Stock session={session} onBack={back} />
@@ -70,34 +72,63 @@ export function More({ session, onSignOut, onLock, onUser }: { session: Session;
 
   return (
     <Screen title={t('More')} action={<LanguageSwitch />}>
-      <div className="list menu">
-        <button type="button" className="row" onClick={() => session.go('bills')}><span>{t('Bills')}</span><span>›</span></button>
-        <button type="button" className="row" onClick={() => setPage('cash')}><span>{t('Cash register')}</span><span>›</span></button>
-        <button type="button" className="row" onClick={() => setPage('expenses')}><span>{t('Expenses')}</span><span>›</span></button>
-        {can(user, 'customers') && <button type="button" className="row" onClick={() => setPage('dues')}><span>{t('Money to collect')}</span><span>›</span></button>}
-        <button type="button" className="row" onClick={() => setPage('stock')}><span>{t('Stock')}</span><span>›</span></button>
-        {can(user, 'suppliers') && <button type="button" className="row" onClick={() => setPage('purchases')}><span>{t('Purchases')}</span><span>›</span></button>}
-        {can(user, 'suppliers') && <button type="button" className="row" onClick={() => setPage('suppliers')}><span>{t('Suppliers')}</span><span>›</span></button>}
-        {can(user, 'reports') && <button type="button" className="row" onClick={() => setPage('accountant')}><span>{t('Files for the accountant')}</span><span>›</span></button>}
-        <button type="button" className="row" onClick={() => setPage('returns')}><span>{t('Returns')}</span><span>›</span></button>
-        {can(user, 'products') && <button type="button" className="row" onClick={() => setPage('labels')}><span>{t('Labels')}</span><span>›</span></button>}
-        <button type="button" className="row" onClick={() => setPage('offers')}><span>{t('Offers and gift vouchers')}</span><span>›</span></button>
-        <button type="button" className="row" onClick={() => setPage('employees')}><span>{t('Employees')}</span><span>›</span></button>
-        {can(user, 'reports') && <button type="button" className="row" onClick={() => setPage('reports')}><span>{t('Reports')}</span><span>›</span></button>}
-        <button type="button" className="row" onClick={() => setPage('printer')}><span>{t('Printer')}</span><span>›</span></button>
-        <button type="button" className="row" onClick={() => setPage('me')}><span>{t('My PIN and password')}</span><span>›</span></button>
-        {isAdmin(user) && <button type="button" className="row" onClick={() => setPage('backup')}><span>{t('Backup')}</span><span>›</span></button>}
-        {isAdmin(user) && <button type="button" className="row" onClick={() => setPage('settings')}><span>{t('Settings')}</span><span>›</span></button>}
-        {isAdmin(user) && <button type="button" className="row" onClick={() => setPage('settingsMore')}><span>{t('More settings')}</span><span>›</span></button>}
-        {isAdmin(user) && <button type="button" className="row" onClick={() => setPage('staff')}><span>{t('Staff')}</span><span>›</span></button>}
-        {user.role !== 'Cashier' && <button type="button" className="row" onClick={() => setPage('activity')}><span>{t('Activity log')}</span><span>›</span></button>}
-        <button type="button" className="row" onClick={() => setPage('manual')}><span>{t('User guide')}</span><span>›</span></button>
-        <button type="button" className="row" onClick={() => setPage('about')}><span>{t('About')}</span><span>›</span></button>
+      <div className="card who">
+        <i aria-hidden="true">{user.fullName.trim().charAt(0).toUpperCase()}</i>
+        <div><strong>{user.fullName}</strong><small className="hint">{t(user.role)}</small></div>
+        <button type="button" className="icon-btn" aria-label={t('Lock')} onClick={onLock}>🔒</button>
       </div>
-      <button type="button" onClick={onLock}>{t('Lock')}</button>
+      <h2>{t('Selling')}</h2>
+      <div className="grid">
+        <Item icon="🧾" name={t('Bills')} onClick={() => session.go('bills')} />
+        <Item icon="↩️" name={t('Returns')} onClick={() => setPage('returns')} />
+        <Item icon="🎁" name={t('Offers and gift vouchers')} onClick={() => setPage('offers')} />
+      </div>
+      <h2>{t('Money')}</h2>
+      <div className="grid money">
+        <Item icon="💵" name={t('Cash register')} onClick={() => setPage('cash')} />
+        <Item icon="🧮" name={t('Expenses')} onClick={() => setPage('expenses')} />
+        {can(user, 'customers') && <Item icon="📒" name={t('Money to collect')} onClick={() => setPage('dues')} />}
+        {can(user, 'reports') && <Item icon="📊" name={t('Reports')} onClick={() => setPage('reports')} />}
+        {can(user, 'reports') && <Item icon="🗂️" name={t('Files for the accountant')} onClick={() => setPage('accountant')} />}
+      </div>
+      <h2>{t('Stock and buying')}</h2>
+      <div className="grid stock">
+        <Item icon="📦" name={t('Stock')} onClick={() => setPage('stock')} />
+        {can(user, 'suppliers') && <Item icon="🛒" name={t('Purchases')} onClick={() => setPage('purchases')} />}
+        {can(user, 'suppliers') && <Item icon="🚚" name={t('Suppliers')} onClick={() => setPage('suppliers')} />}
+        {can(user, 'products') && <Item icon="🏷️" name={t('Labels')} onClick={() => setPage('labels')} />}
+      </div>
+      <h2>{t('People')}</h2>
+      <div className="grid people">
+        <Item icon="🧑‍🤝‍🧑" name={t('Employees')} onClick={() => setPage('employees')} />
+        {isAdmin(user) && <Item icon="🔑" name={t('Staff')} onClick={() => setPage('staff')} />}
+        <Item icon="🔢" name={t('My PIN and password')} onClick={() => setPage('me')} />
+        {user.role !== 'Cashier' && <Item icon="📜" name={t('Activity log')} onClick={() => setPage('activity')} />}
+      </div>
+      <h2>{t('The shop')}</h2>
+      <div className="grid shop">
+        <Item icon="🖨️" name={t('Printer')} onClick={() => setPage('printer')} />
+        {isAdmin(user) && <Item icon="💾" name={t('Backup')} onClick={() => setPage('backup')} />}
+        {isAdmin(user) && <Item icon="⚙️" name={t('Settings')} onClick={() => setPage('settings')} />}
+        {isAdmin(user) && <Item icon="🛠️" name={t('More settings')} onClick={() => setPage('settingsMore')} />}
+        <Item icon="📖" name={t('User guide')} onClick={() => setPage('manual')} />
+        <Item icon="ℹ️" name={t('About')} onClick={() => setPage('about')} />
+      </div>
+      <h2>{t('Display')}</h2>
+      <div className="seg" role="group" aria-label={t('Display')}>
+        {(['system', 'light', 'dark'] as const).map((choice) => (
+          <button key={choice} type="button" className={theme === choice ? 'on' : ''} aria-pressed={theme === choice} onClick={() => { setTheme(choice); setThemeNow(choice) }}>{t(THEME_NAMES[choice])}</button>
+        ))}
+      </div>
       <button type="button" className="quiet" onClick={onSignOut}>{t('Sign out')}</button>
     </Screen>
   )
+}
+
+const THEME_NAMES: Record<Theme, string> = { system: 'Phone setting', light: 'Light', dark: 'Dark' }
+
+function Item({ icon, name, onClick }: { icon: string; name: string; onClick: () => void }) {
+  return <button type="button" onClick={onClick}><i aria-hidden="true">{icon}</i>{name}</button>
 }
 
 function Settings({ session, onBack }: { session: Session; onBack: () => void }) {

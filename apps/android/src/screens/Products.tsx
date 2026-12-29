@@ -5,7 +5,7 @@ import {
 } from '@shop/data'
 import { can } from '../can'
 import { useLang } from '../lang'
-import { NumberInput, Problem, qty, rupees, Screen, Sheet, shortTime, toNumber, useAction, useLoad } from '../ui'
+import { Chips, NumberInput, Problem, qty, rupees, Screen, Sheet, shortTime, toNumber, useAction, useLoad } from '../ui'
 import type { Session } from './Main'
 
 const Scanner = lazy(() => import('../scan/Scanner').then((m) => ({ default: m.Scanner })))
@@ -43,14 +43,12 @@ export function Products({ session }: { session: Session }) {
     <Screen title={t('Products')} action={mayEdit ? <button type="button" className="chip" onClick={() => setOpen({ id: null })}>{t('Add')}</button> : undefined}>
       <div className="find">
         <input value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE) }} placeholder={t('Name or code')} aria-label={t('Find a product')} autoCapitalize="none" autoCorrect="off" />
-        <button type="button" onClick={() => setScanning(true)}>{t('Scan')}</button>
+        <button type="button" className="primary" onClick={() => setScanning(true)}>{t('Scan')}</button>
       </div>
-      <div className="filters">
-        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} aria-label={t('Category')}>
-          <option value="">{t('All categories')}</option>
-          {(categories.value ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <label className="check"><input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} /><span>{t('Low stock')}</span></label>
+      <div className="chips pad" role="group" aria-label={t('Category')}>
+        <button type="button" className={`warn-chip${lowOnly ? ' on' : ''}`} aria-pressed={lowOnly} onClick={() => { setLowOnly(!lowOnly); setLimit(PAGE) }}>⚠ {t('Low stock')}</button>
+        <button type="button" className={categoryId === '' ? 'on' : ''} aria-pressed={categoryId === ''} onClick={() => { setCategoryId(''); setLimit(PAGE) }}>{t('All categories')}</button>
+        {(categories.value ?? []).map((c) => <button key={c.id} type="button" className={categoryId === c.id ? 'on' : ''} aria-pressed={categoryId === c.id} onClick={() => { setCategoryId(c.id); setLimit(PAGE) }}>{c.name}</button>)}
       </div>
       <Problem text={list.error} />
       <div className="list">
@@ -60,7 +58,7 @@ export function Products({ session }: { session: Session }) {
               <strong>{product.name}</strong>
               <small>{[product.size, product.colour, product.categoryName, product.barcode].filter(Boolean).join(' · ')}{product.active ? '' : ` · ${t('not sold')}`}</small>
             </span>
-            <span className="right">{rupees(product.sellingPrice)}{product.trackStock && <small className={product.stock <= product.lowStock ? 'owes' : ''}>{t('Stock {qty}', { qty: qty(product.stock) })}</small>}</span>
+            <span className="right">{rupees(product.sellingPrice)}{product.trackStock && <small className={`badge ${product.stock <= 0 ? 'bad' : product.stock <= product.lowStock ? 'warn-b' : 'good'}`}>{t('Stock {qty}', { qty: qty(product.stock) })}</small>}</span>
           </button>
         ))}
         {list.value && list.value.length === 0 && <p className="hint center">{t('Nothing found.')}</p>}
@@ -135,7 +133,7 @@ function ProductEdit({ session, id, barcode, onClose }: { session: Session; id: 
   return (
     <Screen title={id ? t('Product') : t('New product')} onBack={onClose}>
       {product && product.trackStock && (
-        <div className="tile stock-tile">
+        <div className={`tile stock-tile ${product.stock <= 0 ? 'bad' : product.stock <= product.lowStock ? 'warn-tile' : 'good'}`}>
           <span>{t('In stock')}</span><strong>{qty(product.stock)} {product.unit}</strong>
           {mayStock && <button type="button" onClick={() => setStockSheet(true)}>{t('Correct the stock')}</button>}
         </div>
@@ -147,12 +145,7 @@ function ProductEdit({ session, id, barcode, onClose }: { session: Session; id: 
           <label>{t('Barcode or code')}
             <span className="with-button"><input value={form.barcode} onChange={(e) => set('barcode', e.target.value)} autoCapitalize="none" autoCorrect="off" placeholder={t('Leave empty: the shop gives it a code')} /><button type="button" onClick={() => setScanning(true)}>{t('Scan')}</button></span>
           </label>
-          <label>{t('Category')}
-            <select value={form.categoryId || 'new'} onChange={(e) => set('categoryId', e.target.value)}>
-              {(loaded.value?.categories ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              <option value="new">{t('New category…')}</option>
-            </select>
-          </label>
+          <Chips label={t('Category')} value={form.categoryId || 'new'} onChange={(v) => set('categoryId', v)} options={[...(loaded.value?.categories ?? []).map((c) => ({ value: c.id, label: c.name })), { value: 'new', label: `+ ${t('New category…')}`, tone: 'add' }]} />
           {(form.categoryId === 'new' || !form.categoryId) && <label>{t('Name of the new category')}<input value={form.newCategory} onChange={(e) => set('newCategory', e.target.value)} /></label>}
           {sized && (
             <div className="pair">
@@ -167,12 +160,10 @@ function ProductEdit({ session, id, barcode, onClose }: { session: Session; id: 
           </div>
           <div className="pair">
             <NumberInput label={t('Purchase price')} value={form.purchasePrice} onChange={(v) => set('purchasePrice', v)} />
-            <label>{t('GST %')}<select value={form.gstRate} onChange={(e) => set('gstRate', e.target.value)}>{[0, 3, 5, 12, 18, 28].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}</select></label>
-          </div>
-          <div className="pair">
-            <label>{t('Unit')}<select value={form.unit} onChange={(e) => set('unit', e.target.value)}>{[...new Set([...UNITS, form.unit])].map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select></label>
             <label>{t('HSN code (optional)')}<input value={form.hsn} onChange={(e) => set('hsn', e.target.value)} inputMode="numeric" /></label>
           </div>
+          <Chips label={t('GST %')} value={form.gstRate} onChange={(v) => set('gstRate', v)} options={[...new Set([0, 3, 5, 12, 18, 28, Number(form.gstRate)])].sort((x, y) => x - y).map((rate) => ({ value: String(rate), label: `${rate}%` }))} />
+          <Chips label={t('Unit')} value={form.unit} onChange={(v) => set('unit', v)} options={[...new Set([...UNITS, form.unit])].map((unit) => ({ value: unit, label: unit }))} />
           <label className="check"><input type="checkbox" checked={form.trackStock} onChange={(e) => set('trackStock', e.target.checked)} /><span>{t('Count the stock of this product')}</span></label>
           {form.trackStock && (
             <div className="pair">
@@ -231,7 +222,7 @@ function StockSheet({ session, product, onClose }: { session: Session; product: 
           <button type="button" className={direction === 'out' ? 'on' : ''} aria-pressed={direction === 'out'} onClick={() => setDirection('out')}>{t('Take stock out')}</button>
         </div>
         <NumberInput label={t('How many ({unit})', { unit: product.unit })} value={amount} onChange={setAmount} autoFocus />
-        <label>{t('Reason')}<select value={reason} onChange={(e) => setReason(e.target.value)}>{STOCK_REASONS.map((r) => <option key={r} value={r}>{t(r)}</option>)}</select></label>
+        <Chips label={t('Reason')} value={reason} onChange={setReason} options={STOCK_REASONS.map((r) => ({ value: r, label: t(r) }))} />
         <label>{t('Note (optional)')}<input value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <Problem text={error} />
         <button className="primary" type="submit" disabled={busy}>{t('Save')}</button>

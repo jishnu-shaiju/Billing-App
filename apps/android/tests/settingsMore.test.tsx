@@ -471,17 +471,21 @@ describe('the home screen', () => {
     expect(screen.getByRole('button', { name: /^The shop owes/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Low or out/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Expiring within 30 days/ })).toBeTruthy()
-    expect(screen.getByText('Best sellers today')).toBeTruthy()
+    // One card, two views: the week as bars, or today's best sellers.
+    expect(screen.getByRole('button', { name: 'Last 7 days' }).getAttribute('aria-pressed')).toBe('true')
+    await user.click(screen.getByRole('button', { name: 'Best sellers today' }))
     expect(screen.getByText('Kurti Blue × 2')).toBeTruthy()
-    expect(screen.getByText('Last 7 days')).toBeTruthy()
 
     // What needs attention, most serious first, each a button.
+    // Only the most serious one shows until the rest are asked for.
+    expect(within(screen.getByLabelText('Needs attention')).getAllByRole('button')[0].textContent).toMatch(/^No backup has left this phone yet/)
+    await user.click(within(screen.getByLabelText('Needs attention')).getByRole('button', { name: /more to look at$/ }))
     const attention = within(screen.getByLabelText('Needs attention')).getAllByRole('button').map((b) => b.textContent)
     expect(attention[0]).toMatch(/^No backup has left this phone yet/)
     expect(attention).toContain('The register day is not open. Open it in More › Cash register.')
     expect(attention.some((text) => /^Setting up the shop: 3 of 5 done/.test(text ?? ''))).toBe(true)
     await user.click(within(screen.getByLabelText('Needs attention')).getAllByRole('button')[0])
-    await user.click(screen.getByRole('button', { name: 'Find a customer' }))
+    await user.click(screen.getByRole('button', { name: /^Customers owe/ }))
     await user.click(screen.getByRole('button', { name: /^Sales today/ }))
     expect(went).toEqual(['more', 'customers', 'bills'])
 
