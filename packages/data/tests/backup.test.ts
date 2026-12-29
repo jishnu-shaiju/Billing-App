@@ -165,7 +165,7 @@ describe('restore onto a new phone', () => {
     expect(summary.rows).toBe(await shopRows(shop.db))
     expect(summary.header.totalRows).toBe(summary.rows)
     // 5 rows to a page: 24 stock movements alone need 5 frames.
-    expect(summary.frames).toBeGreaterThan(SHOP_TABLES.length + 10)
+    expect(summary.frames).toBeGreaterThan(BASE_TABLES.length + 10)
     expect(layout(file).frames).toHaveLength(summary.frames)
   })
 
@@ -260,7 +260,8 @@ describe('restore onto a new phone', () => {
   it('shows nothing of the shop outside the header, and holds neither key nor password', async () => {
     const text = Buffer.from(file).toString('latin1')
     const afterHeader = text.slice(layout(file).headerEnd)
-    for (const secret of ['Customer', 'Rahim', 'Product', 'sneha', '$2', 'Kochi', 'INSERT', 'invoice']) expect(afterHeader).not.toContain(secret)
+    // '$2b$' is the start of a password hash. (A shorter needle such as '$2' turns up by chance in a few thousand random bytes.)
+    for (const secret of ['Customer', 'Rahim', 'Product', 'sneha', '$2b$', 'Kochi', 'INSERT', 'invoice']) expect(afterHeader).not.toContain(secret)
     const key = await storedBackupKey(shop.db)
     expect(key).not.toBeNull()
     expect(text).not.toContain(BACKUP_PASSWORD)
@@ -299,7 +300,9 @@ describe('restore onto a new phone', () => {
     await restoreBackup(blank(), memorySource(sink.bytes()), BACKUP_PASSWORD, { onKeyProgress: (f) => keySteps.push(f), onProgress: (p) => read.push(p) })
     expect(wrote.at(-1)).toBe(1)
     expect(wrote).toEqual([...wrote].sort((a, b) => a - b))
-    expect(read.at(-1)).toEqual({ table: SHOP_TABLES[SHOP_TABLES.length - 1], rowsDone: summary.rows, rowsTotal: summary.rows })
+    // The last table that has rows; later parts of the schema are still empty in this shop.
+    expect(read.at(-1)).toMatchObject({ rowsDone: summary.rows, rowsTotal: summary.rows })
+    expect(SHOP_TABLES).toContain(read.at(-1)!.table)
     expect(read.length).toBe(wrote.length)
     expect(keySteps.at(-1)).toBe(1)
     expect(keySteps.length).toBeGreaterThan(5)

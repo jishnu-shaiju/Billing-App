@@ -7,6 +7,7 @@ import {
   type Bill, type BillPaymentMethod, type Customer, type HeldBill, type Product, type ShopSettings,
 } from '@shop/data'
 import { isSeniorUser } from '../can'
+import { pendingExchange, setPendingExchange, type PendingExchange } from '../flows/exchange'
 import { printBill, type PrintOutcome } from '../flows/print'
 import { useLang } from '../lang'
 import { NumberInput, Problem, qty, rupees, Sheet, toNumber, useAction, useLoad } from '../ui'
@@ -153,7 +154,11 @@ export function Sale({ session, active }: { session: Session; active: boolean })
     setSheet('none')
   }
 
+  const [exchange, setExchange] = useState<PendingExchange | null>(pendingExchange)
+  const dropExchange = () => { setPendingExchange(null); setExchange(null) }
+
   async function finished(bill: Bill) {
+    dropExchange()
     if (cart.heldId) await releaseHeldBill(shop.ctx, actor, cart.heldId).catch(() => undefined)
     setCart(EMPTY)
     setSheet('none')
@@ -176,6 +181,12 @@ export function Sale({ session, active }: { session: Session; active: boolean })
         <input ref={searchBox} value={search} onChange={(e) => { setSearch(e.target.value); setNote(null) }} placeholder={t('Name or code')} aria-label={t('Find a product')} enterKeyHint="search" autoCapitalize="none" autoCorrect="off" />
         <button type="button" className="primary" onClick={() => setScanning(true)}>{t('Scan')}</button>
       </form>
+      {exchange && (
+        <p className="warn">
+          {t('Exchange: {items} from bill {number}, worth {amount}. Add the new items.', { items: exchange.lines.map((line) => `${qty(line.quantity)} × ${line.name}`).join(', '), number: exchange.number, amount: rupees(exchange.credit, true) })}
+          {' '}<button type="button" className="chip" onClick={dropExchange}>{t('Drop the exchange')}</button>
+        </p>
+      )}
       {note && <p className={`toast ${note.tone}`} role="status">{note.text}</p>}
       {results.length > 0 ? (
         <div className="body list">
@@ -237,7 +248,7 @@ export function Sale({ session, active }: { session: Session; active: boolean })
           </div>
         </Sheet>
       )}
-      {sheet === 'pay' && settings.value && <PaySheet session={session} cart={cart} settings={settings.value} onDiscount={(discount) => setCart((now) => ({ ...now, discount }))} onClose={() => setSheet('none')} onChooseCustomer={() => setSheet('customer')} onSaved={(bill) => void finished(bill)} />}
+      {sheet === 'pay' && settings.value && <PaySheet session={session} cart={cart} settings={settings.value} exchange={exchange} onDiscount={(discount) => setCart((now) => ({ ...now, discount }))} onClose={() => setSheet('none')} onChooseCustomer={() => setSheet('customer')} onSaved={(bill) => void finished(bill)} />}
     </div>
   )
 }
@@ -346,8 +357,8 @@ export function CustomerSheet({ session, chosen, onClose, onChoose }: { session:
 
 type PayMethod = 'cash' | 'upi' | 'card' | 'credit' | 'split'
 
-function PaySheet({ session, cart, settings, onDiscount, onClose, onChooseCustomer, onSaved }: {
-  session: Session; cart: Cart; settings: ShopSettings; onDiscount: (discount: number) => void; onClose: () => void; onChooseCustomer: () => void; onSaved: (bill: Bill) => void
+function PaySheet({ session, cart, settings, exchange, onDiscount, onClose, onChooseCustomer, onSaved }: {
+  session: Session; cart: Cart; exchange: PendingExchange | null; settings: ShopSettings; onDiscount: (discount: number) => void; onClose: () => void; onChooseCustomer: () => void; onSaved: (bill: Bill) => void
 }) {
   const { t } = useLang()
   const { shop, actor } = session
@@ -365,18 +376,23 @@ function PaySheet({ session, cart, settings, onDiscount, onClose, onChooseCustom
     () => calculateBill(cart.lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, gstSlab: l.gstRate })), toNumber(discount), { roundOff: settings.roundOff }),
     [cart.lines, discount, settings.roundOff],
   )
-  const receivedAmount = received.trim() === '' ? bill.total : toNumber(received)
-  const change = method === 'cash' ? Math.max(Math.round((receivedAmount - bill.total) * 100) / 100, 0) : 0
-  const unpaid = method === 'credit' ? bill.total : method === 'cash' ? Math.max(Math.round((bill.total - receivedAmount) * 100) / 100, 0) : 0
+  // Items handed back pay first; what they are worth beyond this bill goes back to the customer.
+  const credit = exchange?.credit ?? 0
+  const payable = Math.max(Math.round((bill.total - credit) * 100) / 100, 0)
+  const goesBack = Math.max(Math.round((credit - bill.total) * 100) / 100, 0)
+  const [refundBy, setRefundBy] = useState<'cash' | 'upi' | 'card'>('cash')
+  const receivedAmount = received.trim() === '' ? payable : toNumber(received)
+  const change = method === 'cash' ? Math.max(Math.round((receivedAmount - payable) * 100) / 100, 0) : 0
+  const unpaid = method === 'credit' ? payable : method === 'cash' ? Math.max(Math.round((payable - receivedAmount) * 100) / 100, 0) : 0
   const canShowQr = method === 'upi' && isValidUpiId(settings.upiId)
 
   // The shop's own UPI QR with the amount filled in; made on the phone, nothing is sent anywhere.
   useEffect(() => {
-    if (!canShowQr || !(bill.total > 0)) return setQr('')
+    if (!canShowQr || !(payable > 0)) return setQr('')
     let live = true
-    void import('qrcode').then((QRCode) => QRCode.toDataURL(upiPayLink(settings.upiId, settings.upiName || settings.storeName, bill.total, settings.storeName), { margin: 1, width: 240 })).then((url) => { if (live) setQr(url) }, () => undefined)
+    void import('qrcode').then((QRCode) => QRCode.toDataURL(upiPayLink(settings.upiId, settings.upiName || settings.storeName, payable, settings.storeName), { margin: 1, width: 240 })).then((url) => { if (live) setQr(url) }, () => undefined)
     return () => { live = false }
-  }, [canShowQr, bill.total, settings])
+  }, [canShowQr, payable, settings])
 
   function save(approvedById?: string) {
     void run(async () => {
@@ -388,6 +404,7 @@ function PaySheet({ session, cart, settings, onDiscount, onClose, onChooseCustom
           amountReceived: method === 'cash' && received.trim() !== '' ? toNumber(received) : undefined,
           payments: method === 'split' ? (['cash', 'upi', 'card'] as const).map((m) => ({ method: m, amount: toNumber(split[m]) })).filter((p) => p.amount > 0) : undefined,
           reference: reference || null, startedAt: cart.startedAt, approvedById: approvedById ?? null,
+          exchange: exchange ? { invoiceId: exchange.invoiceId, lines: exchange.lines.map(({ invoiceItemId, quantity }) => ({ invoiceItemId, quantity })), refundMethod: goesBack > 0 ? refundBy : undefined } : undefined,
         })
         onDiscount(0)
         onSaved(saved)
@@ -432,7 +449,16 @@ function PaySheet({ session, cart, settings, onDiscount, onClose, onChooseCustom
 
   return (
     <Sheet title={t('Pay')} onClose={onClose}>
-      <p className="pay-total">{rupees(bill.total, true)}</p>
+      <p className="pay-total">{rupees(payable, true)}</p>
+      {exchange && <p className="hint center">{t('Bill {total}, less {credit} for items returned from {number}', { total: rupees(bill.total, true), credit: rupees(Math.min(credit, bill.total), true), number: exchange.number })}</p>}
+      {goesBack > 0 && (
+        <>
+          <p className="change">{t('Give back {amount}', { amount: rupees(goesBack, true) })}</p>
+          <div className="choice small" role="group" aria-label={t('How does the money go back?')}>
+            {(['cash', 'upi', 'card'] as const).map((m) => <button key={m} type="button" className={refundBy === m ? 'on' : ''} aria-pressed={refundBy === m} onClick={() => setRefundBy(m)}>{t(m === 'cash' ? 'Cash' : m === 'upi' ? 'UPI' : 'Card')}</button>)}
+          </div>
+        </>
+      )}
       {(bill.roundOff !== 0 || bill.tax > 0) && <p className="hint center">{bill.tax > 0 ? t('includes GST {amount}', { amount: rupees(bill.tax, true) }) : ''}{bill.roundOff !== 0 ? ` ${t('rounded by {amount}', { amount: rupees(bill.roundOff, true) })}` : ''}</p>}
       <NumberInput label={t('Discount on the bill (₹)')} value={discount} onChange={setDiscount} placeholder="0" />
       <div className="choice" role="group" aria-label={t('How is it paid?')}>
@@ -440,15 +466,15 @@ function PaySheet({ session, cart, settings, onDiscount, onClose, onChooseCustom
       </div>
       {method === 'cash' && (
         <>
-          <NumberInput label={t('Cash received')} value={received} onChange={setReceived} placeholder={String(bill.total)} />
+          <NumberInput label={t('Cash received')} value={received} onChange={setReceived} placeholder={String(payable)} />
           <div className="choice small">
             <button type="button" onClick={() => setReceived('')}>{t('Exact')}</button>
-            {cashSuggestions(bill.total).map((amount) => <button key={amount} type="button" onClick={() => setReceived(String(amount))}>{rupees(amount)}</button>)}
+            {cashSuggestions(payable).map((amount) => <button key={amount} type="button" onClick={() => setReceived(String(amount))}>{rupees(amount)}</button>)}
           </div>
           {change > 0 && <p className="change">{t('Give back {amount}', { amount: rupees(change, true) })}</p>}
         </>
       )}
-      {method === 'upi' && (qr ? <img className="qr" src={qr} alt={t('UPI QR code for {amount}', { amount: rupees(bill.total, true) })} /> : <p className="hint">{isValidUpiId(settings.upiId) ? '' : t('To show a QR code here, enter the shop’s UPI ID in More › Settings.')}</p>)}
+      {method === 'upi' && (qr ? <img className="qr" src={qr} alt={t('UPI QR code for {amount}', { amount: rupees(payable, true) })} /> : <p className="hint">{isValidUpiId(settings.upiId) ? '' : t('To show a QR code here, enter the shop’s UPI ID in More › Settings.')}</p>)}
       {(method === 'upi' || method === 'card') && <label>{t('Reference (optional)')}<input value={reference} onChange={(e) => setReference(e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>}
       {method === 'split' && (
         <>

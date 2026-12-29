@@ -4,6 +4,10 @@ import { STAMPS } from './part'
 import { PURCHASES_PART } from './purchases'
 import { SALES_PART } from './sales'
 import { STAFF_PART } from './staff'
+import { STOCK_PART } from './stock'
+import { CREDIT_PART } from './credit'
+import { OFFERS_PART } from './offers'
+import { REPORTS_PART } from './reports'
 
 /*
  * Schema version 1.
@@ -25,7 +29,7 @@ import { STAFF_PART } from './staff'
  *   can be thrown away and rebuilt from the rows at any time.
  */
 
-const PARTS = [PURCHASES_PART, CASH_PART, SALES_PART, STAFF_PART]
+const PARTS = [PURCHASES_PART, CASH_PART, SALES_PART, STAFF_PART, STOCK_PART, CREDIT_PART, OFFERS_PART, REPORTS_PART]
 
 /** Tables that hold shop records and will be synced in phase two. */
 /** The tables of the first stages, written out below. */

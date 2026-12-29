@@ -12,7 +12,9 @@ import type { BackupFile, PickedFile, Platform } from '../src/platform/types'
 export interface FakePhone {
   platform: Platform
   printed: Array<{ address: string; bytes: Uint8Array }>
-  shared: Array<{ title: string; text?: string; uri?: string }>
+  shared: Array<{ title: string; text?: string; uri?: string; tempName?: string; mimeType?: string }>
+  /** Pages handed to Android's print screen. */
+  pages: Array<{ html: string; jobName: string }>
   backups: Map<string, Uint8Array>
   /** The file the picker gives next. */
   pickNext: (name: string, bytes: Uint8Array) => void
@@ -42,7 +44,7 @@ export function fakePhone(): FakePhone {
     return { db: { ...driver, close: async () => undefined } as SqlDriver, sqliteVersion: 'test' }
   }
   const phone: FakePhone = {
-    printed: [], shared: [], backups: new Map(), reloads: 0, fingerOk: true, temp: new Map(),
+    printed: [], shared: [], pages: [], backups: new Map(), reloads: 0, fingerOk: true, temp: new Map(),
     printer: { on: true, paired: [{ name: 'KP307', address: '00:11:22:33:44:55' }] },
     pickNext: (name, bytes) => { picked = { name, bytes } },
     platform: {
@@ -96,9 +98,9 @@ export function fakePhone(): FakePhone {
           phone.temp.set(name, all)
         },
         deleteTemp: async (name) => { phone.temp.delete(name) },
-        shareFile: async (file) => { phone.shared.push({ title: file.title, uri: file.uri }) },
+        shareFile: async (file) => { phone.shared.push({ title: file.title, uri: file.uri, tempName: file.tempName, mimeType: file.mimeType }) },
         shareText: async (title, text) => { phone.shared.push({ title, text }) },
-        printHtml: async () => undefined,
+        printHtml: async (html, jobName) => { phone.pages.push({ html, jobName }) },
       },
       biometric: { available: async () => true, confirm: async () => phone.fingerOk },
       // Draws nothing: enough to prove a Malayalam line goes out as a picture.

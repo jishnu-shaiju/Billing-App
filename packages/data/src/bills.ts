@@ -3,8 +3,10 @@ import { discountNeedsApproval, grossOfLines } from '@shop/core/discountApproval
 import { logActivity } from './activity'
 import { nextBillNumber } from './billNumbers'
 import { inTransaction, insertRow, ShopError, text, updateRow, type Actor, type Ctx } from './context'
+import { creditStopReason } from './customerCredit'
 import { addLedgerRow, customerBalance } from './customers'
 import type { SqlValue } from './driver'
+import { applyExchangeCredit, billHasReturns, createExchangeReturn, finishExchange, type RefundMethod, type SalesReturnLineInput } from './returns'
 import { getSettings } from './settings'
 import { addStockMovement } from './stock'
 import { fromMilli, fromPaise, toMilli, toPaise } from './units'
@@ -53,6 +55,8 @@ export interface BillInput {
   startedAt?: string | null
   /** A Manager or Admin who approved a discount, a price or credit over the limit on the spot (from Users.approve). */
   approvedById?: string | null
+  /** Items of an earlier bill handed back against this one: their value pays for this bill first. What is left over goes back by refundMethod. */
+  exchange?: { invoiceId: string; lines: SalesReturnLineInput[]; reason?: string | null; refundMethod?: RefundMethod; reference?: string | null }
 }
 
 export interface BillLine {
@@ -206,6 +210,12 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
     const bill = calculateBill(lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, gstSlab: l.gstRate })), billDiscount, { roundOff: settings.roundOff })
     const totalPaise = toPaise(bill.total)
 
+    // An exchange: the credit note is written first, in this same transaction, and pays for the new bill before any money does.
+    const exchanged = input.exchange ? await createExchangeReturn(tx, actor, { invoiceId: input.exchange.invoiceId, lines: input.exchange.lines, reason: input.exchange.reason, approvedById: input.approvedById }) : null
+    const exchangePaise = exchanged ? toPaise(applyExchangeCredit(bill.total, exchanged.credit).applied) : 0
+    const payablePaise = totalPaise - exchangePaise
+    const payable = fromPaise(payablePaise)
+
     // Payment.
     const method = input.paymentMethod
     if (method !== 'split' && method !== 'credit' && !(PAYMENT_METHODS as readonly string[]).includes(method)) throw new ShopError('Choose how the bill is paid.')
@@ -213,18 +223,19 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
     let changePaise = 0
     if (method === 'split') {
       let split
-      try { split = settleSplitPayment(input.payments, bill.total) } catch (error) { throw new ShopError((error as Error).message) }
+      try { split = settleSplitPayment(input.payments, payable) } catch (error) { throw new ShopError((error as Error).message) }
       kept = split.payments.map((p) => ({ method: p.method, amountPaise: toPaise(p.amount) }))
       changePaise = toPaise(split.change)
     } else if (method !== 'credit') {
-      const received = input.amountReceived === undefined || input.amountReceived === null ? bill.total : Number(input.amountReceived)
+      const received = input.amountReceived === undefined || input.amountReceived === null ? payable : Number(input.amountReceived)
       if (!Number.isFinite(received) || received < 0) throw new ShopError('The amount received is not a valid amount.')
       const receivedPaise = toPaise(received)
-      if (method !== 'cash' && receivedPaise > totalPaise) throw new ShopError('Only cash can give change. Enter the exact amount.')
-      const paid = Math.min(receivedPaise, totalPaise)
+      if (method !== 'cash' && receivedPaise > payablePaise) throw new ShopError('Only cash can give change. Enter the exact amount.')
+      const paid = Math.min(receivedPaise, payablePaise)
       changePaise = receivedPaise - paid
       if (paid > 0) kept = [{ method, amountPaise: paid }]
     }
+    if (exchangePaise > 0) kept.push({ method: 'exchange', amountPaise: exchangePaise })
     const receivedPaise = kept.reduce((sum, p) => sum + p.amountPaise, 0)
     const duePaise = Math.max(totalPaise - receivedPaise, 0)
 
@@ -241,6 +252,8 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
       if (customer.credit_limit_paise > 0 && after > customer.credit_limit_paise && !senior) {
         throw new ShopError('{name} would owe {after}, above the credit limit of {limit}. A Manager must approve.', { name: customer.name, after: rupees(after), limit: rupees(customer.credit_limit_paise) })
       }
+      // The shop's own rule (off until set under Money to collect): no more credit while an old bill is long overdue.
+      if (!senior && (await creditStopReason(tx, customer.id))) throw new ShopError('{name} has an old bill that is long overdue. A Manager must approve more credit.', { name: customer.name })
     }
 
     const now = tx.now()
@@ -271,9 +284,12 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
 
     const at = now.toISOString()
     const reference = text(input.reference)
+    const referenceOf = (paidBy: string) => (paidBy === 'cash' ? null : paidBy === 'exchange' ? exchanged?.number ?? null : reference)
     for (const payment of kept) {
-      await insertRow(tx, 'invoice_payments', { invoice_id: invoiceId, method: payment.method, amount_paise: payment.amountPaise, reference: payment.method === 'cash' ? null : reference, cash_session_id: sessionId, at })
+      await insertRow(tx, 'invoice_payments', { invoice_id: invoiceId, method: payment.method, amount_paise: payment.amountPaise, reference: referenceOf(payment.method), cash_session_id: sessionId, at })
     }
+    // Ties the credit note to this bill and hands back whatever the new bill did not use up.
+    if (exchanged && input.exchange) await finishExchange(tx, actor, { returnId: exchanged.returnId, invoiceId, billTotal: bill.total, refundMethod: input.exchange.refundMethod, reference: input.exchange.reference ?? undefined })
     if (duePaise > 0 && customer) {
       await addLedgerRow(tx, actor, { customerId: customer.id, amount: fromPaise(duePaise), kind: 'credit_sale', invoiceId, cashSessionId: sessionId })
     }
@@ -287,7 +303,7 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
     return {
       id: invoiceId, number, billDate: localStamp(now), customerId, customerName: customer?.name ?? null, customerPhone: customer?.phone ?? null, status, paymentMethod: storedMethod,
       total: bill.total, received: fromPaise(receivedPaise), credit: fromPaise(duePaise), userName: actor.name, tax: bill.tax, discount: bill.discount, roundOff: bill.roundOff, change: fromPaise(changePaise),
-      notes: text(input.notes), lines: savedLines, payments: kept.map((p) => ({ method: p.method, amount: fromPaise(p.amountPaise), reference: p.method === 'cash' ? null : reference, at })),
+      notes: text(input.notes), lines: savedLines, payments: kept.map((p) => ({ method: p.method, amount: fromPaise(p.amountPaise), reference: referenceOf(p.method), at })),
     }
   })
 }
@@ -304,6 +320,9 @@ export async function cancelBill(ctx: Ctx, actor: Actor, invoiceId: string, reas
     if (!bill) throw new ShopError('This bill no longer exists.')
     if (bill.status === 'cancelled') throw new ShopError('This bill is already cancelled.')
     if (!text(reason)) throw new ShopError('Write the reason.')
+    // After a return the bill's money and stock have already partly gone back; cancelling on top would hand them back twice.
+    if (await billHasReturns(tx, invoiceId)) throw new ShopError('Items of this bill were already returned. It cannot be cancelled; take the rest back as a return.')
+    if (bill.payments.some((payment) => payment.method === 'exchange')) throw new ShopError('This bill was paid by an exchange. It cannot be cancelled; take the items back as a return.')
     if (!(await isSenior(tx, actor.id)) && !(await isSenior(tx, approvedById))) throw new ShopError("Cancelling a bill needs a Manager's approval.")
     const sessionId = await openCashSessionId(tx)
     const at = tx.now().toISOString()

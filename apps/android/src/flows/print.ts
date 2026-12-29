@@ -1,5 +1,5 @@
 import { addPrintJob, getPrintJob, getSettings, printJobDone, printJobFailed, type Bill, type ShopSettings } from '@shop/data'
-import { buildReceipt, buildSampleReceipt, concatBytes, createEscPosDriver, documentToText, drawerKickBytes, receiptCopies, type PrintDocument, type ReceiptBill, type ReceiptOptions, type ReceiptShop } from '@shop/printing'
+import { buildReceipt, buildRegisterReport, buildSampleReceipt, concatBytes, createEscPosDriver, documentToText, drawerKickBytes, receiptCopies, type PrintDocument, type ReceiptBill, type ReceiptOptions, type ReceiptShop, type RegisterReportData } from '@shop/printing'
 import type { Shop } from '../platform/boot'
 
 /*
@@ -83,6 +83,13 @@ export async function printBill(shop: Shop, bill: Bill, reprint = false): Promis
 export async function retryPrintJob(shop: Shop, jobId: string): Promise<void> {
   const outcome = await send(shop, jobId)
   if (outcome.state === 'failed') throw new Error(outcome.message)
+}
+
+/** The day's figures (X while the day is open, Z once closed) on the receipt printer. A Cashier's print of an open day leaves the drawer figures out, as the screen does. */
+export async function printRegisterReport(shop: Shop, summary: RegisterReportData, hideDrawer: boolean): Promise<void> {
+  const settings = await getSettings(shop.ctx)
+  if (!settings.receiptPrinter) throw new Error('No receipt printer is chosen. Choose one in More › Printer.')
+  await shop.platform.printer.send(settings.receiptPrinter, await encode(shop, buildRegisterReport(summary, settings.storeName, { hideDrawer, paperWidth: settings.paperWidth }), settings))
 }
 
 /** A sample receipt with the shop's own settings, straight to the printer (not queued). Throws when it cannot print. */

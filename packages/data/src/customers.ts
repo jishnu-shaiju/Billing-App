@@ -1,5 +1,6 @@
 import { looseKey } from '@shop/core/productSearch'
 import { logActivity } from './activity'
+import { isSenior } from './bills'
 import { bool, inTransaction, insertRow, ShopError, softDelete, text, updateRow, type Actor, type Ctx } from './context'
 import type { SqlValue } from './driver'
 import { fromPaise, toPaise } from './units'
@@ -297,6 +298,7 @@ export async function writeOffDues(ctx: Ctx, actor: Actor, customerId: string, a
     if (!Number.isFinite(paise) || paise <= 0) throw new ShopError('Enter the amount to write off.')
     if (paise > Math.max(toPaise(customer.balance), 0)) throw new ShopError('{name} owes only ₹{balance}.', { name: customer.name, balance: Math.max(customer.balance, 0).toFixed(2) })
     if (!text(reason)) throw new ShopError('Write the reason.')
+    if (!(await isSenior(tx, actor.id))) throw new ShopError('Only a Manager or the owner can write off dues.')
     await addLedgerRow(tx, actor, { customerId, amount: -fromPaise(paise), kind: 'write_off', note: reason })
     await logActivity(tx, actor, 'customer:write_off', { customerId, name: customer.name, amount: fromPaise(paise), reason }, true)
     return customerBalance(tx, customerId)
@@ -357,7 +359,9 @@ export async function customerOpenBills(ctx: Ctx, customerId: string): Promise<O
   let paid = 0
   const debts: Array<{ invoiceId: string | null; number: string | null; date: string; credit: number }> = []
   for (const row of rows) {
-    if (row.amount_paise > 0) debts.push({ invoiceId: row.invoice_id, number: row.number, date: row.at, credit: row.amount_paise })
+    // A plus payment row is a payment taken back, and an undone write-off puts the old debt back: neither is a new debt of today.
+    if (row.amount_paise > 0 && (row.kind === 'payment' || row.kind === 'write_off_undone')) paid -= row.amount_paise
+    else if (row.amount_paise > 0) debts.push({ invoiceId: row.invoice_id, number: row.number, date: row.at, credit: row.amount_paise })
     else paid += -row.amount_paise
   }
   const open: OpenBill[] = []

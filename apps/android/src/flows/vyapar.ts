@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate'
-import { importVyapar, type Actor, type VyaparReport } from '@shop/data'
+import { importVyapar, importVyaparExpenses, type Actor, type VyaparReport } from '@shop/data'
 import type { Shop } from '../platform/boot'
 import type { PickedFile } from '../platform/types'
 
@@ -40,8 +40,14 @@ export function vyaparDatabase(bytes: Uint8Array): Uint8Array {
   return inner
 }
 
-/** Brings products, stock, categories and customers from a Vyapar backup file into this (empty) shop. */
-export async function importVyaparFile(shop: Shop, actor: Actor, file: PickedFile): Promise<VyaparReport> {
+export interface VyaparFileReport extends VyaparReport {
+  /** Expenses brought over, and what they add up to. */
+  expenses: number
+  expensesTotal: number
+}
+
+/** Brings products, stock, categories, customers and expenses from a Vyapar backup file into this (empty) shop. */
+export async function importVyaparFile(shop: Shop, actor: Actor, file: PickedFile): Promise<VyaparFileReport> {
   const database = vyaparDatabase(await readAll(file))
   const chunk = 512 * 1024
   try {
@@ -50,7 +56,11 @@ export async function importVyaparFile(shop: Shop, actor: Actor, file: PickedFil
     }
     const source = await shop.platform.openForeignDatabase(TEMP)
     try {
-      return await importVyapar(shop.ctx, actor, source)
+      const report = await importVyapar(shop.ctx, actor, source)
+      const spent = await importVyaparExpenses(shop.ctx, actor, source)
+      // The first pass lists expenses as left behind; the second pass has now brought them.
+      const notCarried = [...report.notCarried.filter((line) => !/^\d+ expenses\.$|expense categories\.$/.test(line)), ...spent.notCarried]
+      return { ...report, notCarried, expenses: spent.expenses, expensesTotal: spent.total }
     } finally {
       await source.close().catch(() => undefined)
     }

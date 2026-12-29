@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import {
-  createCustomer, customerLedger, customerOpenBills, customerTotals, deleteCustomer, getCustomer, getSettings, listCustomers, receivePayment, refundAdvance, updateCustomer, writeOffDues,
+  createCustomer, customerDues, customerLedger, customerTotals, deleteCustomer, getCustomer, getSettings, listCustomers, receivePayment, refundAdvance, updateCustomer, writeOffDues,
   type Customer,
 } from '@shop/data'
 import { can } from '../can'
 import { useLang } from '../lang'
 import { NumberInput, Problem, rupees, Screen, Sheet, shortTime, toNumber, useAction, useLoad } from '../ui'
+import { CustomerCredit, CustomerTools, dayText, ledgerName } from './Dues'
 import type { Session } from './Main'
 
 /** Customers and what they owe (കടം). */
@@ -15,11 +16,13 @@ export function Customers({ session }: { session: Session }) {
   const [search, setSearch] = useState('')
   const [owing, setOwing] = useState(false)
   const [open, setOpen] = useState<string | 'new' | null>(null)
+  const [tools, setTools] = useState(false)
   const totals = useLoad(() => customerTotals(shop.ctx), [shop, open])
   const list = useLoad(() => listCustomers(shop.ctx, { search, owing, sort: owing ? 'owes' : 'name', limit: 200 }), [shop, search, owing, open])
 
   if (open === 'new') return <CustomerEdit session={session} customer={null} onClose={() => setOpen(null)} />
   if (open) return <CustomerView session={session} id={open} onClose={() => setOpen(null)} />
+  if (tools) return <CustomerTools session={session} onBack={() => setTools(false)} onOpen={(id) => setOpen(id)} />
 
   return (
     <Screen title={t('Customers')} action={<button type="button" className="chip" onClick={() => setOpen('new')}>{t('Add')}</button>}>
@@ -29,6 +32,7 @@ export function Customers({ session }: { session: Session }) {
         <label className="check"><input type="checkbox" checked={owing} onChange={(e) => setOwing(e.target.checked)} /><span>{t('Owing only')}</span></label>
       </div>
       <Problem text={list.error} />
+      <button type="button" onClick={() => setTools(true)}>{t('Over the limit, birthdays, not seen, duplicates')}</button>
       <div className="list">
         {(list.value ?? []).map((customer) => (
           <button key={customer.id} type="button" className="row" onClick={() => setOpen(customer.id)}>
@@ -48,13 +52,16 @@ function CustomerView({ session, id, onClose }: { session: Session; id: string; 
   const { shop, user } = session
   const [sheet, setSheet] = useState<'none' | 'pay' | 'refund' | 'writeoff'>('none')
   const [editing, setEditing] = useState(false)
+  const [credit, setCredit] = useState(false)
   const data = useLoad(async () => {
-    const [customer, ledger, open, settings] = await Promise.all([getCustomer(shop.ctx, id), customerLedger(shop.ctx, id, 100), customerOpenBills(shop.ctx, id), getSettings(shop.ctx)])
-    return { customer, ledger, open, settings }
-  }, [shop, id, sheet, editing])
+    const [customer, ledger, dues, settings] = await Promise.all([getCustomer(shop.ctx, id), customerLedger(shop.ctx, id, 100), customerDues(shop.ctx, id), getSettings(shop.ctx)])
+    // Open bills with their due dates; a payment that was taken back does not make the debt look new.
+    return { customer, ledger, open: dues?.row.open ?? [], settings }
+  }, [shop, id, sheet, editing, credit])
   const customer = data.value?.customer
 
   if (editing && customer) return <CustomerEdit session={session} customer={customer} onClose={() => setEditing(false)} onRemoved={onClose} />
+  if (credit && customer) return <CustomerCredit session={session} id={id} onClose={() => setCredit(false)} />
   if (!customer) return <Screen title={t('Customer')} onBack={onClose}><Problem text={data.error} /><p className="hint">{data.loading ? t('Please wait…') : t('This customer no longer exists.')}</p></Screen>
 
   function remind() {
@@ -74,6 +81,7 @@ function CustomerView({ session, id, onClose }: { session: Session; id: string; 
         <small>{[customer.phone, customer.area, customer.creditLimit > 0 ? t('limit {amount}', { amount: rupees(customer.creditLimit) }) : ''].filter(Boolean).join(' · ')}</small>
       </div>
       <button type="button" className="primary" onClick={() => setSheet('pay')}>{t('Money received')}</button>
+      <button type="button" onClick={() => setCredit(true)}>{t('Dues and follow-up')}</button>
       <div className="pair">
         {customer.balance > 0 && <button type="button" onClick={remind}>{t('Send a reminder')}</button>}
         {customer.balance > 0 && user.role !== 'Cashier' && <button type="button" onClick={() => setSheet('writeoff')}>{t('Write off')}</button>}
@@ -82,7 +90,7 @@ function CustomerView({ session, id, onClose }: { session: Session; id: string; 
       {(data.value?.open.length ?? 0) > 0 && (
         <section>
           <h2>{t('Unpaid bills, oldest first')}</h2>
-          <div className="list">{data.value?.open.map((bill, index) => <div key={bill.invoiceId ?? `open-${index}`} className="row plain"><span><strong>{bill.number ?? t('Owed from before')}</strong><small>{shortTime(bill.date)}</small></span><span className="owes">{rupees(bill.due, true)}</span></div>)}</div>
+          <div className="list">{data.value?.open.map((bill, index) => <div key={bill.invoiceId ?? `open-${index}`} className="row plain"><span><strong>{bill.number ?? t(LEDGER_NAMES[bill.kind] ?? 'Owed from before')}</strong><small>{dayText(bill.date)} · {bill.overdueDays > 0 ? t('{days} days late', { days: bill.overdueDays }) : t('due {date}', { date: dayText(bill.dueDate) })}</small></span><span className="owes">{rupees(bill.due, true)}</span></div>)}</div>
         </section>
       )}
       <section>
@@ -90,7 +98,7 @@ function CustomerView({ session, id, onClose }: { session: Session; id: string; 
         <div className="list">
           {(data.value?.ledger ?? []).map((row) => (
             <div key={row.id} className="row plain">
-              <span><strong>{t(LEDGER_NAMES[row.kind] ?? row.kind)}{row.invoiceNumber ? ` ${row.invoiceNumber}` : ''}</strong><small>{shortTime(row.at)}{row.method ? ` · ${t(METHOD_NAMES[row.method] ?? row.method)}` : ''}{row.note ? ` · ${row.note}` : ''}</small></span>
+              <span><strong>{t(ledgerName(row))}{row.invoiceNumber ? ` ${row.invoiceNumber}` : ''}</strong><small>{shortTime(row.at)}{row.method ? ` · ${t(METHOD_NAMES[row.method] ?? row.method)}` : ''}{row.note ? ` · ${row.note}` : ''}</small></span>
               <span className="right"><span className={row.amount > 0 ? 'owes' : 'paid'}>{row.amount > 0 ? '+' : '−'}{rupees(Math.abs(row.amount), true)}</span><small>{rupees(row.balance, true)}</small></span>
             </div>
           ))}
@@ -151,6 +159,9 @@ function MoneySheet({ session, customer, kind, onClose }: { session: Session; cu
   )
 }
 
+/** A stored day and month (MM-DD) as a date for the date field; the year is only there to fill the field (2000 has a 29 February). */
+const asDate = (value: string | null | undefined): string => { const found = /(\d{2})-(\d{2})$/.exec(String(value ?? '')); return found ? `2000-${found[0]}` : '' }
+
 function CustomerEdit({ session, customer, onClose, onRemoved }: { session: Session; customer: Customer | null; onClose: () => void; onRemoved?: () => void }) {
   const { t } = useLang()
   const { shop, actor, user } = session
@@ -162,13 +173,15 @@ function CustomerEdit({ session, customer, onClose, onRemoved }: { session: Sess
   const [creditLimit, setCreditLimit] = useState(customer?.creditLimit ? String(customer.creditLimit) : '')
   const [opening, setOpening] = useState('')
   const [notes, setNotes] = useState(customer?.notes ?? '')
+  const [birthday, setBirthday] = useState(asDate(customer?.birthday))
+  const [anniversary, setAnniversary] = useState(asDate(customer?.anniversary))
   const { busy, error, run } = useAction()
   const mayLimit = user.role !== 'Cashier' || !customer
 
   function submit(event: FormEvent) {
     event.preventDefault()
     void run(async () => {
-      const input = { name, phone, area, address, gstin, notes, ...(mayLimit ? { creditLimit: toNumber(creditLimit) } : {}) }
+      const input = { name, phone, area, address, gstin, notes, birthday: birthday.slice(5) || null, anniversary: anniversary.slice(5) || null, ...(mayLimit ? { creditLimit: toNumber(creditLimit) } : {}) }
       if (customer) await updateCustomer(shop.ctx, actor, customer.id, input)
       else await createCustomer(shop.ctx, actor, { ...input, openingBalance: toNumber(opening) })
       onClose()
@@ -194,6 +207,11 @@ function CustomerEdit({ session, customer, onClose, onRemoved }: { session: Sess
         {mayLimit && <NumberInput label={t('Credit limit (₹, 0 = no limit)')} value={creditLimit} onChange={setCreditLimit} placeholder="0" />}
         {!customer && <NumberInput label={t('Already owes (₹)')} value={opening} onChange={setOpening} placeholder="0" />}
         <label>{t('Notes')}<input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+        <div className="pair">
+          <label>{t('Birthday')}<input type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} /></label>
+          <label>{t('Anniversary')}<input type="date" value={anniversary} onChange={(e) => setAnniversary(e.target.value)} /></label>
+        </div>
+        <p className="hint">{t('Only the day and the month are kept.')}</p>
         <Problem text={error} />
         <button className="primary" type="submit" disabled={busy}>{busy ? t('Please wait…') : t('Save')}</button>
         {customer && user.role !== 'Cashier' && <button type="button" className="danger" disabled={busy} onClick={remove}>{t('Remove this customer')}</button>}

@@ -5,17 +5,27 @@ import {
   backupPasswordError, devicePrefixError, dropPrintJob, getSettings, listBackupLog, pendingPrintJobs, previewBillNumber, saveSettings, searchActivity, setBackupPassword, USER_ROLES,
   type ShopSettings, type SignedInUser, type UserRole, type UserSummary,
 } from '@shop/data'
-import { isAdmin } from '../can'
+import { can, isAdmin } from '../can'
 import { backupState, makeBackup, sendBackup, shareExisting, thinBackups } from '../flows/backup'
-import { printTest, retryPrintJob } from '../flows/print'
+import { printRegisterReport, printTest, retryPrintJob } from '../flows/print'
 import { LanguageSwitch, useLang } from '../lang'
 import type { PairedPrinter, PrinterStatus } from '../platform/types'
 import { NumberInput, Problem, Screen, shortTime, toNumber, useAction, useLoad } from '../ui'
 import { fingerprintOn, setFingerprint } from './Lock'
 import type { Session } from './Main'
+import { CashRegister } from './CashRegister'
+import { Dues } from './Dues'
+import { Employees } from './Employees'
+import { Expenses } from './Expenses'
+import { Labels } from './Labels'
+import { Purchases } from './Purchases'
+import { Stock } from './Stock'
+import { Suppliers } from './Suppliers'
+import { Reports } from './Reports'
+import { Returns } from './Returns'
 import { RestoreStep } from './Setup'
 
-type Page = 'menu' | 'settings' | 'backup' | 'printer' | 'staff' | 'me' | 'activity' | 'about' | 'restore'
+type Page = 'menu' | 'employees' | 'stock' | 'dues' | 'cash' | 'expenses' | 'suppliers' | 'purchases' | 'reports' | 'returns' | 'labels' | 'settings' | 'backup' | 'printer' | 'staff' | 'me' | 'activity' | 'about' | 'restore'
 
 export function More({ session, onSignOut, onLock, onUser }: { session: Session; onSignOut: () => void; onLock: () => void; onUser: (user: SignedInUser) => void }) {
   const { t } = useLang()
@@ -23,6 +33,16 @@ export function More({ session, onSignOut, onLock, onUser }: { session: Session;
   const [page, setPage] = useState<Page>('menu')
   const back = () => setPage('menu')
 
+  if (page === 'dues') return <Dues session={session} onBack={back} />
+  if (page === 'stock') return <Stock session={session} onBack={back} />
+  if (page === 'employees') return <Employees session={session} onBack={back} />
+  if (page === 'cash') return <CashDay session={session} onBack={back} />
+  if (page === 'expenses') return <Expenses session={session} onBack={back} />
+  if (page === 'suppliers') return <Suppliers session={session} onBack={back} />
+  if (page === 'purchases') return <Purchases session={session} onBack={back} />
+  if (page === 'reports') return <Reports session={session} onBack={back} />
+  if (page === 'returns') return <Returns session={session} onBack={back} />
+  if (page === 'labels') return <Labels session={session} onBack={back} />
   if (page === 'settings') return <Settings session={session} onBack={back} />
   if (page === 'backup') return <Backup session={session} onBack={back} onRestore={() => setPage('restore')} />
   if (page === 'restore') return <RestoreStep shop={shop} onBack={() => setPage('backup')} />
@@ -44,6 +64,16 @@ export function More({ session, onSignOut, onLock, onUser }: { session: Session;
     <Screen title={t('More')} action={<LanguageSwitch />}>
       <div className="list menu">
         <button type="button" className="row" onClick={() => session.go('bills')}><span>{t('Bills')}</span><span>›</span></button>
+        <button type="button" className="row" onClick={() => setPage('cash')}><span>{t('Cash register')}</span><span>›</span></button>
+        <button type="button" className="row" onClick={() => setPage('expenses')}><span>{t('Expenses')}</span><span>›</span></button>
+        {can(user, 'customers') && <button type="button" className="row" onClick={() => setPage('dues')}><span>{t('Money to collect')}</span><span>›</span></button>}
+        <button type="button" className="row" onClick={() => setPage('stock')}><span>{t('Stock')}</span><span>›</span></button>
+        {can(user, 'suppliers') && <button type="button" className="row" onClick={() => setPage('purchases')}><span>{t('Purchases')}</span><span>›</span></button>}
+        {can(user, 'suppliers') && <button type="button" className="row" onClick={() => setPage('suppliers')}><span>{t('Suppliers')}</span><span>›</span></button>}
+        <button type="button" className="row" onClick={() => setPage('returns')}><span>{t('Returns')}</span><span>›</span></button>
+        {can(user, 'products') && <button type="button" className="row" onClick={() => setPage('labels')}><span>{t('Labels')}</span><span>›</span></button>}
+        <button type="button" className="row" onClick={() => setPage('employees')}><span>{t('Employees')}</span><span>›</span></button>
+        {can(user, 'reports') && <button type="button" className="row" onClick={() => setPage('reports')}><span>{t('Reports')}</span><span>›</span></button>}
         <button type="button" className="row" onClick={() => setPage('printer')}><span>{t('Printer')}</span><span>›</span></button>
         <button type="button" className="row" onClick={() => setPage('me')}><span>{t('My PIN and password')}</span><span>›</span></button>
         {isAdmin(user) && <button type="button" className="row" onClick={() => setPage('backup')}><span>{t('Backup')}</span><span>›</span></button>}
@@ -469,5 +499,27 @@ function Activity({ session, onBack }: { session: Session; onBack: () => void })
         ))}
       </div>
     </Screen>
+  )
+}
+
+/** The cash register with its day report sent to the receipt printer. */
+function CashDay({ session, onBack }: { session: Session; onBack: () => void }) {
+  const { t } = useLang()
+  const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null)
+  return (
+    <>
+      {said && <p role="status" className={said.bad ? 'error' : 'hint'}>{said.text}</p>}
+      <CashRegister
+        session={session}
+        onBack={onBack}
+        onPrint={(summary) => {
+          setSaid({ text: t('Printing…'), bad: false })
+          void printRegisterReport(session.shop, summary, session.user.role === 'Cashier').then(
+            () => setSaid({ text: t('The day report was sent to the printer.'), bad: false }),
+            (problem) => setSaid({ text: t(problem instanceof Error ? problem.message : String(problem)), bad: true }),
+          )
+        }}
+      />
+    </>
   )
 }

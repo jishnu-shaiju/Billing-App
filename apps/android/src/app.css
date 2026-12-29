@@ -141,3 +141,11 @@ button.alert, .warn { text-align: left; background: #fef3c7; border: 1px solid #
 .m-scan__note { display: inline-block; margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: rgb(0 0 0 / 0.8); text-shadow: none; font-size: 15px; }
 .m-scan__note.is-ok { color: #7df0c4; }
 .m-scan__note.is-bad { color: #ff9db0; }
+
+/* Reports */
+.table-wrap { overflow-x: auto; margin: 8px 0; border: 1px solid var(--line, #ddd); border-radius: 8px; }
+table.report { border-collapse: collapse; width: 100%; font-size: 0.85rem; white-space: nowrap; }
+table.report th, table.report td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--line, #ddd); }
+table.report .n { text-align: right; font-variant-numeric: tabular-nums; }
+table.report tfoot td { font-weight: 600; border-bottom: 0; }
+.row small { display: block; color: var(--soft); font-weight: 400; }

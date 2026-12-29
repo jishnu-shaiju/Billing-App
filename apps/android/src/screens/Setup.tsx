@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { backupPasswordError, saveSettings, setBackupPassword, type Actor, type BackupHeader, type SignedInUser, type VyaparReport } from '@shop/data'
+import { backupPasswordError, saveSettings, setBackupPassword, type Actor, type BackupHeader, type SignedInUser } from '@shop/data'
 import { backupHeader, restoreFromFile, rewindable, type Rewindable } from '../flows/backup'
-import { importVyaparFile } from '../flows/vyapar'
+import { importVyaparFile, type VyaparFileReport } from '../flows/vyapar'
 import { LanguageSwitch, useLang } from '../lang'
 import type { Shop } from '../platform/boot'
 import { Problem, rupees, shortTime, useAction } from '../ui'
@@ -143,7 +143,7 @@ function ShopStep({ shop, actor, onNext }: { shop: Shop; actor: Actor; onNext: (
 
 function VyaparStep({ shop, actor, onNext }: { shop: Shop; actor: Actor; onNext: () => void }) {
   const { t } = useLang()
-  const [report, setReport] = useState<VyaparReport | null>(null)
+  const [report, setReport] = useState<VyaparFileReport | null>(null)
   const { busy, error, run } = useAction()
 
   function choose() {
@@ -166,6 +166,7 @@ function VyaparStep({ shop, actor, onNext }: { shop: Shop; actor: Actor; onNext:
           <li>{t('{count} products', { count: report.products })} · {t('{count} with stock', { count: report.productsWithStock })}</li>
           <li>{t('{count} categories', { count: report.categories })}</li>
           <li>{t('{count} customers', { count: report.customers })} · {t('{count} owe {amount}', { count: report.customersWhoOwe, amount: rupees(report.totalOwed) })}</li>
+          {report.expenses > 0 && <li>{t('{count} expenses, {amount} in all', { count: report.expenses, amount: rupees(report.expensesTotal) })}</li>}
         </ul>
         {report.changed.length > 0 && (<><h2>{t('Changed on the way')}</h2><ul className="notes">{report.changed.map((line) => <li key={line}>{line}</li>)}</ul></>)}
         {report.notCarried.length > 0 && (<><h2>{t('Left in Vyapar')}</h2><ul className="notes">{report.notCarried.map((line) => <li key={line}>{line}</li>)}</ul></>)}

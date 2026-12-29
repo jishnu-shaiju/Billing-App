@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { cancelBill, getBill, getSettings, listBills, localDay, salesTotals, ShopError, type Bill } from '@shop/data'
+import { cancelBill, getBill, getSettings, listBills, localDay, returnableLines, salesTotals, ShopError, valueOfReturn, type Bill } from '@shop/data'
 import { isSeniorUser } from '../can'
+import { setPendingExchange } from '../flows/exchange'
 import { billAsText, printBill, type PrintOutcome } from '../flows/print'
 import { useLang } from '../lang'
-import { Problem, qty, rupees, Screen, Sheet, shortTime, useAction, useLoad } from '../ui'
+import { NumberInput, Problem, qty, rupees, Screen, Sheet, shortTime, toNumber, useAction, useLoad } from '../ui'
 import { METHOD_NAMES } from './Customers'
 import type { Session } from './Main'
+import { Returns } from './Returns'
 
 export const STATUS_NAMES: Record<string, string> = { paid: 'Paid', partial: 'Part paid', unpaid: 'On credit', cancelled: 'Cancelled' }
 
@@ -57,9 +59,11 @@ function BillView({ session, id, onClose }: { session: Session; id: string; onCl
   const { shop, user } = session
   const [cancelling, setCancelling] = useState(false)
   const [print, setPrint] = useState<PrintOutcome | 'printing' | null>(null)
-  const data = useLoad(() => getBill(shop.ctx, id), [shop, id, cancelling])
+  const [returning, setReturning] = useState<'return' | 'exchange' | null>(null)
+  const data = useLoad(() => getBill(shop.ctx, id), [shop, id, cancelling, returning])
   const bill = data.value
 
+  if (returning === 'return') return <Returns session={session} billId={id} onBack={() => setReturning(null)} />
   if (!bill) return <Screen title={t('Bill')} onBack={onClose}><Problem text={data.error} /><p className="hint">{data.loading ? t('Please wait…') : ''}</p></Screen>
 
   function printAgain(which: Bill) {
@@ -103,7 +107,10 @@ function BillView({ session, id, onClose }: { session: Session; id: string; onCl
       )}
       <button type="button" className="primary" disabled={print === 'printing'} onClick={() => printAgain(bill)}>{t('Print the receipt')}</button>
       <button type="button" onClick={() => void share(bill)}>{t('Share')}</button>
+      {bill.status !== 'cancelled' && <button type="button" onClick={() => setReturning('return')}>{t('Take items back')}</button>}
+      {bill.status !== 'cancelled' && <button type="button" onClick={() => setReturning('exchange')}>{t('Exchange for other items')}</button>}
       {bill.status !== 'cancelled' && <button type="button" className="danger" onClick={() => setCancelling(true)}>{t('Cancel this bill')}</button>}
+      {returning === 'exchange' && <ExchangeSheet session={session} bill={bill} onClose={() => setReturning(null)} />}
       {cancelling && <CancelSheet session={session} bill={bill} senior={isSeniorUser(user)} onClose={() => setCancelling(false)} />}
     </Screen>
   )
@@ -142,6 +149,37 @@ function CancelSheet({ session, bill, senior, onClose }: { session: Session; bil
         <Problem text={error} />
         <button className="danger" type="submit" disabled={busy}>{busy ? t('Please wait…') : t('Cancel this bill')}</button>
       </form>
+    </Sheet>
+  )
+}
+
+/** Choose what comes back for an exchange; the new bill is then made on the Bill screen and both are saved together. */
+function ExchangeSheet({ session, bill, onClose }: { session: Session; bill: Bill; onClose: () => void }) {
+  const { t } = useLang()
+  const { shop } = session
+  const lines = useLoad(() => returnableLines(shop.ctx, bill.id), [shop, bill.id])
+  const [back, setBack] = useState<Record<string, string>>({})
+  const { busy, error, run } = useAction()
+  const chosen = (lines.value ?? []).map((line) => ({ invoiceItemId: line.invoiceItemId, quantity: toNumber(back[line.invoiceItemId] ?? ''), name: line.name })).filter((line) => line.quantity > 0)
+
+  function start() {
+    void run(async () => {
+      const value = await valueOfReturn(shop.ctx, bill.id, chosen.map(({ invoiceItemId, quantity }) => ({ invoiceItemId, quantity })))
+      setPendingExchange({ invoiceId: bill.id, number: bill.number, lines: chosen, credit: value.refund })
+      session.go('sale')
+    })
+  }
+
+  return (
+    <Sheet title={t('Exchange for other items')} onClose={onClose}>
+      <p className="hint">{t('Enter how many of each item come back. Then add the new items on the Bill screen.')}</p>
+      {(lines.value ?? []).map((line) => (
+        line.returnable > 0
+          ? <NumberInput key={line.invoiceItemId} label={`${line.name} (${t('up to {count}', { count: qty(line.returnable) })})`} value={back[line.invoiceItemId] ?? ''} onChange={(text) => setBack({ ...back, [line.invoiceItemId]: text })} placeholder="0" />
+          : <p key={line.invoiceItemId} className="hint">{t('{name} was already returned.', { name: line.name })}</p>
+      ))}
+      <Problem text={lines.error || error} />
+      <button type="button" className="primary" disabled={busy || chosen.length === 0} onClick={start}>{busy ? t('Please wait…') : t('Go to the new bill')}</button>
     </Sheet>
   )
 }

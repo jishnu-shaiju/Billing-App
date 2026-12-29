@@ -96,10 +96,10 @@ const LABELS: Record<string, string> = {
 }
 
 /** Money columns: shown with 2 decimals and right-aligned. */
-const MONEY = new Set(['totalAmount', 'totalTax', 'gstAmount', 'taxableAmount', 'totalSales', 'purchasePrice', 'valuation', 'cgst', 'sgst', 'igst', 'totalValue', 'invoiceValue', 'dueAdjusted', 'refundAmount', 'valueAtCost', 'openingBalance', 'purchased', 'paid', 'balance', 'amount', 'averageBill', 'cost', 'profit', 'totalDue', 'days0to30', 'days31to60', 'days61to90', 'over90', 'discount', 'valueAtPrice', 'unitPrice', 'due'])
+const MONEY = new Set(['totalAmount', 'totalTax', 'gstAmount', 'taxableAmount', 'totalSales', 'purchasePrice', 'valuation', 'cgst', 'sgst', 'igst', 'totalValue', 'invoiceValue', 'dueAdjusted', 'refundAmount', 'valueAtCost', 'openingBalance', 'purchased', 'paid', 'balance', 'amount', 'averageBill', 'cost', 'profit', 'totalDue', 'days0to30', 'days31to60', 'days61to90', 'over90', 'discount', 'valueAtPrice', 'unitPrice', 'due', 'netSales', 'costOfGoods', 'stockLost', 'expenses', 'salaries'])
 /** Columns whose sum is meaningful, shown in the totals row. */
 // invoiceValue is left out: a B2B invoice with two GST rates has two rows.
-const SUMMABLE = new Set(['invoiceCount', 'totalAmount', 'totalTax', 'gstAmount', 'taxableAmount', 'quantitySold', 'totalSales', 'valuation', 'cgst', 'sgst', 'igst', 'totalValue', 'dueAdjusted', 'refundAmount', 'valueAtCost', 'openingBalance', 'purchased', 'paid', 'balance', 'amount', 'cost', 'profit', 'totalDue', 'days0to30', 'days31to60', 'days61to90', 'over90', 'bills', 'discount', 'valueAtPrice', 'bought', 'sold', 'returned', 'corrected', 'due'])
+const SUMMABLE = new Set(['invoiceCount', 'totalAmount', 'totalTax', 'gstAmount', 'taxableAmount', 'quantitySold', 'totalSales', 'valuation', 'cgst', 'sgst', 'igst', 'totalValue', 'dueAdjusted', 'refundAmount', 'valueAtCost', 'openingBalance', 'purchased', 'paid', 'balance', 'amount', 'cost', 'profit', 'totalDue', 'days0to30', 'days31to60', 'days61to90', 'over90', 'bills', 'discount', 'valueAtPrice', 'bought', 'sold', 'returned', 'corrected', 'due', 'netSales', 'costOfGoods', 'stockLost', 'expenses', 'salaries', 'entries'])
 
 export function columnLabel(key: string): string {
   if (LABELS[key]) return LABELS[key]
