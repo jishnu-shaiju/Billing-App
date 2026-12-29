@@ -347,3 +347,78 @@ table.size-grid td input { width: 60px; min-height: 40px; padding: 4px 6px; text
 .measure-row { display: flex; align-items: center; gap: 8px; }
 .measure-row input { flex: 1 1 0; min-width: 0; }
 .measure-row .measure-name { flex: 1 1 0; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+/*
+ * Button tiers, so a screen never shows a wall of look-alike boxes:
+ *   cards and rows   white, thin border, shadow        = things to read or open
+ *   plain button     grey fill, no border              = an ordinary action
+ *   .primary         solid teal                        = the one main action
+ *   .soft-*          tinted fill                       = an action with a meaning (go / info / good / warn)
+ *   .choice, .chips  outlined pills, filled when on    = pick one of several
+ *   .link, .quiet    text only                         = least important
+ */
+:root { --btn: #e6ecf4; --btn-ink: #1e293b; }
+:root[data-theme='dark'] { --btn: #243352; --btn-ink: #e6ebf3; }
+button { background: var(--btn); border-color: transparent; color: var(--btn-ink); }
+button:active:not(:disabled) { background: var(--btn); filter: brightness(0.94); }
+button.row, .row { background: var(--card); border-color: var(--line); color: var(--ink); }
+button.row:active:not(:disabled) { background: var(--raise); filter: none; }
+button.tile, .grid button { background: var(--card); border-color: var(--line); color: var(--ink); }
+button.tile.go, button.tile.good, button.tile.bad, button.tile.info, button.tile.violet, button.tile.warn-tile { border-color: transparent; }
+button.tile.good { background: var(--good-soft); } button.tile.bad { background: var(--stop-soft); } button.tile.info { background: var(--info-soft); } button.tile.violet { background: var(--violet-soft); } button.tile.warn-tile { background: var(--warn-soft); } button.tile.go { background: var(--go-soft); }
+button.primary { background: var(--go); border-color: var(--go); color: var(--go-ink); }
+button.danger { background: var(--stop-soft); color: var(--stop-text); }
+button.quiet, button.link, button.more-link { background: none; }
+button.quiet { color: var(--soft); }
+button.link { color: var(--info-text); border: 0; padding-left: 8px; padding-right: 8px; }
+button.row.link { background: var(--info-soft); padding: 10px 12px; }
+button.chip { background: var(--go-soft); color: var(--go-text); }
+button.chip.picked { background: var(--violet-soft); color: var(--violet-text); }
+button.dashed { background: none; border: 1.5px dashed var(--line); color: var(--go-text); }
+button.alert { background: var(--warn-soft); color: var(--warn-text); border-left: 4px solid var(--warn); }
+button.alert.bad { background: var(--stop-soft); color: var(--stop-text); border-left-color: var(--stop); }
+button.alert.info { background: var(--info-soft); color: var(--info-text); border-left-color: var(--info); }
+button.soft-go { background: var(--go-soft); color: var(--go-text); }
+button.soft-info { background: var(--info-soft); color: var(--info-text); }
+button.soft-good { background: var(--good-soft); color: var(--good-text); }
+button.soft-warn { background: var(--warn-soft); color: var(--warn-text); }
+button.icon-btn, .bar .back { background: var(--raise); color: var(--ink); }
+.line-name, .row .grow, .hero .hero-sales, .bars button, .lang-switch button, .seg button, .tabs button, .stepper button, .m-scan__btn { background: none; }
+.hero .hero-sales { color: #fff; } .hero .hero-go { background: #fff; color: #0f766e; }
+.lang-switch button { color: var(--soft); } .lang-switch button.on, .seg button.on { background: var(--card); color: var(--go-text); }
+.seg button { color: var(--soft); } .tabs button { color: var(--soft); } .tabs button.on { color: var(--go-text); }
+.stepper button { color: var(--go-text); } .stepper .qty { color: var(--ink); } .stepper button.last { color: var(--stop-text); }
+.m-scan__btn { background: rgb(0 0 0 / 0.55); color: #fff; } .m-scan__btn.is-on { background: #fff; color: #111; }
+.lock .pad button { background: var(--card); border-color: var(--line); color: var(--ink); }
+.quick-row button { background: var(--card); border-color: var(--line); color: var(--ink); }
+
+/* Pick-one groups: outlined pills. */
+.choice button, .chips button { background: var(--card); border: 1.5px solid var(--line); color: var(--ink); border-radius: 22px; }
+.choice button { flex: 1 1 auto; min-height: 44px; }
+.choice button.on, .chips button.on { background: var(--go); border-color: var(--go); color: var(--go-ink); }
+.chips button.warn-chip.on { background: var(--warn); border-color: var(--warn); color: #3b2a0a; }
+.chips button.add { border-style: dashed; color: var(--go-text); }
+
+/* Buttons that sit in a row under something are smaller than the main action. */
+.pair > button, .acts > button { min-height: 46px; padding: 8px 10px; font-size: 0.93rem; }
+.pair { align-items: stretch; }
+.pair > label { justify-content: flex-end; }
+
+/* One thing with its actions, as a single card (Money to collect and the like). */
+.item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.item-top { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.item-top .grow-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.item-top strong { overflow-wrap: anywhere; }
+.item-top small { color: var(--soft); font-size: 0.8rem; display: block; }
+.item-top .right { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; white-space: nowrap; flex: none; }
+.item-top .right small { font-weight: 400; }
+.item-acts { display: flex; gap: 6px; padding: 0 10px 10px; align-items: center; }
+.item-acts button { min-height: 38px; padding: 4px 14px; border-radius: 19px; font-size: 0.86rem; }
+.item-acts .link { margin-left: auto; }
+
+/* Report tables: tighter, first column stays in view. */
+table.report { font-size: 0.8rem; }
+table.report th, table.report td { padding: 7px 8px; }
+table.report th:first-child, table.report td:first-child { position: sticky; left: 0; background: var(--card); z-index: 1; }
+table.report th:first-child { background: var(--raise); } table.report tfoot td:first-child { background: var(--go-soft); }
+.check { min-height: 40px; }

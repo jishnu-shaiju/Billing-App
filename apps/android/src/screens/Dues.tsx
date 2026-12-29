@@ -163,14 +163,15 @@ export function Dues({ session, onBack }: { session: Session; onBack: () => void
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Name or phone')} aria-label={t('Find a customer')} />
         <select value={sort} onChange={(e) => setSort(e.target.value as DuesSort)} aria-label={t('Sort by')}>{DUES_SORTS.map((s) => <option key={s} value={s}>{t(SORT_NAMES[s])}</option>)}</select>
       </div>
-      <div className="choice" role="group" aria-label={t('Show')}>
+      <div className="chips" role="group" aria-label={t('Show')}>
         {DUES_FILTERS.map((f) => <button key={f} type="button" className={filter === f ? 'on' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>{t(FILTER_NAMES[f])}</button>)}
       </div>
       <div className="list">
         {(overview?.rows ?? []).map((row) => (
-          <div key={row.customerId} role="group" aria-label={row.name} className="list">
-            <div className="row plain">
-              <span>
+          <div key={row.customerId} role="group" aria-label={row.name} className="item">
+            <div className="item-top">
+              <i className="face" aria-hidden="true">{row.name.trim().charAt(0).toUpperCase()}</i>
+              <span className="grow-text">
                 <strong>{row.name}</strong>
                 <small>{[row.phone, row.rating ? t(TAG_NAMES[row.rating]) : '', row.age.oldestOverdueDays > 0 ? t('{days} days late', { days: row.age.oldestOverdueDays }) : row.age.nextDue ? t('due {date}', { date: dayText(row.age.nextDue) }) : ''].filter(Boolean).join(' · ')}</small>
                 {row.promise && <small>{promiseLine(t, row.promise)}</small>}
@@ -178,17 +179,17 @@ export function Dues({ session, onBack }: { session: Session; onBack: () => void
               </span>
               <span className="right"><span className="owes">{rupees(row.owes, true)}</span>{row.overLimitBy > 0 && <small>{t('{amount} over the limit', { amount: rupees(row.overLimitBy) })}</small>}</span>
             </div>
-            <div className="pair">
-              <button type="button" onClick={() => setSheet({ kind: 'collect', row })}>{t('Collect')}</button>
-              <button type="button" onClick={() => setSheet({ kind: 'promise', row })}>{t('Promise')}</button>
-              <button type="button" onClick={() => setAccount(row.customerId)}>{t('Account')}</button>
+            <div className="item-acts">
+              <button type="button" className="soft-go" onClick={() => setSheet({ kind: 'collect', row })}><span aria-hidden="true">₹ </span>{t('Collect')}</button>
+              <button type="button" className="soft-info" onClick={() => setSheet({ kind: 'promise', row })}><span aria-hidden="true">🗓 </span>{t('Promise')}</button>
+              <button type="button" className="link" onClick={() => setAccount(row.customerId)}>{t('Account')}<span aria-hidden="true"> ›</span></button>
             </div>
           </div>
         ))}
         {overview && overview.rows.length === 0 && <p className="hint center">{totals && totals.customers === 0 ? t('Nobody owes anything now.') : t('Nothing found.')}</p>}
       </div>
       {data.value && <MonthTable months={data.value.months} />}
-      {isSeniorUser(user) && <button type="button" onClick={() => setSheet({ kind: 'rules' })}>{t('Credit rules')}</button>}
+      {isSeniorUser(user) && <button type="button" className="row link" onClick={() => setSheet({ kind: 'rules' })}><span>{t('Credit rules')}</span><b aria-hidden="true">›</b></button>}
       {sheet?.kind === 'collect' && <CollectSheet session={session} customer={{ id: sheet.row.customerId, name: sheet.row.name, balance: sheet.row.owes }} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'promise' && <PromiseSheet session={session} customer={{ id: sheet.row.customerId, name: sheet.row.name, owes: sheet.row.owes }} promise={sheet.row.promise} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'rules' && overview && <RulesSheet session={session} rules={overview.rules} onClose={() => setSheet(null)} />}

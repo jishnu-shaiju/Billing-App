@@ -185,7 +185,7 @@ function ReportView({ session, report, startPreset, onBack }: { session: Session
       <Problem text={valid ? loadError || earlierError || error : t('The first date must not be after the last date.')} />
       {said && <p className="hint" role="status">{said}</p>}
       {loading && <p className="hint">{t('Please wait…')}</p>}
-      {rows && !rows.length && !loading && <p className="hint">{t('Nothing to show for these dates.')}</p>}
+      {rows && !rows.length && !loading && <div className="empty"><i aria-hidden="true">📄</i><p>{t('Nothing to show for these dates.')}</p></div>}
       {rows && rows.length > 0 && (
         <>
           {changes.length > 0 && (
@@ -221,13 +221,13 @@ function ReportView({ session, report, startPreset, onBack }: { session: Session
           </div>
           {rows.length > shown.length && <button type="button" onClick={() => setAll(true)}>{t('Show all {count} lines', { count: rows.length })}</button>}
           <div className="pair">
-            <button type="button" disabled={busy} onClick={() => void run(async () => shareReportExcel(shop, await paper()))}>{t('Send as Excel')}</button>
-            <button type="button" disabled={busy} onClick={() => void run(async () => shareReportCsv(shop, await paper()))}>{t('Send as CSV')}</button>
+            <button type="button" disabled={busy} className="soft-good" onClick={() => void run(async () => shareReportExcel(shop, await paper()))}><span aria-hidden="true">▦ </span>{t('Send as Excel')}</button>
+            <button type="button" disabled={busy} className="soft-info" onClick={() => void run(async () => shareReportCsv(shop, await paper()))}><span aria-hidden="true">≡ </span>{t('Send as CSV')}</button>
           </div>
-          <button type="button" disabled={busy} onClick={() => void run(async () => printReport(shop, await paper()))}>{t('Print or save as PDF')}</button>
+          <button type="button" disabled={busy} className="soft-warn" onClick={() => void run(async () => printReport(shop, await paper()))}><span aria-hidden="true">🖨 </span>{t('Print or save as PDF')}</button>
         </>
       )}
-      <button type="button" className="quiet" disabled={busy} onClick={() => { setSaid(''); setSaving(true) }}>{t('Save this report')}</button>
+      <button type="button" className="dashed" disabled={busy} onClick={() => { setSaid(''); setSaving(true) }}><span aria-hidden="true">☆ </span>{t('Save this report')}</button>
       {saving && (
         <SaveSheet session={session} report={report} preset={report.usesDates ? preset : 'today'} onClose={() => setSaving(false)} onSaved={(name) => { setSaving(false); setSaid(t('Saved as {name}. It is at the top of Reports.', { name })) }} />
       )}

@@ -110,7 +110,7 @@ function CustomerView({ session, id, onClose }: { session: Session; id: string; 
       <div className="acts">
         {customer.birthday && !birthdayToday && <button type="button" onClick={greet}>{t('Birthday greeting')}</button>}
         <button type="button" onClick={() => setCredit(true)}>{t('Dues and follow-up')}</button>
-        {customer.balance > 0 && <button type="button" onClick={remind}>{t('Send a reminder')}</button>}
+        {customer.balance > 0 && <button type="button" className="soft-info" onClick={remind}>{t('Send a reminder')}</button>}
         {customer.balance > 0 && user.role !== 'Cashier' && <button type="button" className="danger" onClick={() => setSheet('writeoff')}>{t('Write off')}</button>}
         {customer.balance < 0 && can(user, 'customers') && <button type="button" onClick={() => setSheet('refund')}>{t('Pay the advance back')}</button>}
       </div>
