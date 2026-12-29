@@ -32,8 +32,13 @@ Hirobot; updates from a GitHub releases page; size and colour are optional
 product fields chosen at set-up (the app is a general billing machine);
 monthly profit as proposed.
 
-Still open: Q4 Vyapar sample and scope, Q3 label printer model, Q7 the name
-of the GitHub repository, and a yes for the Android downloads.
+Third round (29 December 2026): the Vyapar backup was given
+(`/home/jishnu/Downloads/SNEHAAS_29-12-2026_10.09.12.vyb`, shop data, never
+copy it into the repository); label printer driver name "4BARCODE 4B-2054N".
+
+Still open: Q4 what else to bring from Vyapar (sales, expenses, photos),
+Q3 the label printer's command language (self-test page), Q7 the name of the
+GitHub repository, and a yes for the Android downloads.
 
 ## Stage 2: skeleton, core rules, schema v1, data layer — in progress
 
@@ -69,10 +74,23 @@ Done:
     `stock.ts` (movement, adjust, shelf count, history), `billNumbers.ts`
     (`INV-A-2627-00001`, next and preview).
 
+  - `import/vyapar.ts`: import of a Vyapar backup into an empty shop, in one
+    transaction, with a report. Written against Vyapar database format 112.
+
 Verified, and how:
 
+- Vyapar import: `tests/vyapar.test.ts` uses a made-up file. A trial run on
+  the shop's real backup (`VYAPAR_FILE=… npm run speed -- vyapar-file`, into
+  a throw-away database) brought 666 products (536 with stock, 2,798 units),
+  7 categories, 194 customers (30 owe ₹9,631). Stock units and money owed in
+  the new database equal Vyapar's totals. Changed on the way: 14 products
+  without a code got a shop code, 281 without a category went to "General",
+  9 have stock below zero, 1 was in two categories. Left behind: 432 sales,
+  28 expenses, 4 transactions of Vyapar kind 65, 8 expense items, 7 expense
+  categories, 30 photos, a second firm. The shop has no GST number, no
+  purchases, no units and no Malayalam names in Vyapar.
 - `npm test` in `packages/core`: 82 files, 511 tests pass (Node 18, Vitest).
-- `npm test` in `packages/data`: 4 files, 69 tests pass against an in-memory
+- `npm test` in `packages/data`: 5 files, 73 tests pass against an in-memory
   SQLite 3.49 through better-sqlite3. `tests/queries.test.ts` covers every
   query listed above. The schema and driver tests cover the driver (rollback,
   queueing, nesting), migrations (fresh, repeat, later version, failed
@@ -156,6 +174,13 @@ Next:
   names, codes and a stored loose-spelling key (`products.search_key`); the
   old `productMatchScore` then orders them. Same results as the old
   in-memory search, without loading every product.
+- Vyapar's item code becomes the product's barcode (the shop scans it). A
+  Vyapar price without tax gets the tax added, because selling prices here
+  include tax. Vyapar's stock on the day becomes one opening movement and a
+  party's balance one opening ledger row.
+- On the phone the importer will need the `.vyb` unzipped (fflate) and the
+  `.vyp` opened through the Capacitor SQLite driver; that part waits for the
+  Android shell.
 - A product with no barcode gets `BC` + the phone's letter + 7 random
   characters (the old app used `BC` + 8).
 - The bill prefix setting defaults to `INV`; auto lock defaults to 2 minutes

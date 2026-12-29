@@ -206,7 +206,7 @@ Changes that apply to every kept line and are not repeated below:
 
 - keep — Barcode stickers and shelf labels on the Bluetooth label printer; choose lines (name, Malayalam name, MRP, price, barcode number), size, direction and offset; test label.
 - keep — Default label size 50 × 25 mm.
-- ask (Q3) — Label printer: the make is Hirobot; the model is still needed (decides the command language of the driver).
+- ask (Q3) — Label printer: Hirobot, driver name "4BARCODE 4B-2054N". Its command language (TSPL or ZPL) is not confirmed; the printer's self-test page is needed.
 - drop — Label printing through a Windows printer driver and its preview window.
 
 ## 13. Stock
@@ -333,7 +333,8 @@ Changes that apply to every kept line and are not repeated below:
 ## 21. Existing data
 
 - drop — Importer for the old `pos.sqlite` (the shop does not use the old application).
-- ask (Q4) — Importer for the shop's Vyapar data, with a report of what could not be carried over.
+- keep — Importer for the shop's Vyapar backup: shop name, categories, products with stock, parties with what they owe; a report of what was changed and what was left behind.
+- ask (Q4) — Whether past sales, expenses and product photos from Vyapar are also brought over.
 
 ## 22. Added by the owner on 29 December 2026 (dress stock, accounts)
 
@@ -396,22 +397,28 @@ Changes that apply to every kept line and are not repeated below:
 
 ## Still open
 
-**Q4. Vyapar import.** Two things are needed:
-1. What to bring over: (a) items with stock and prices, customers and
-   suppliers with what they owe or are owed, or (b) also every past bill and
-   purchase.
-2. A sample from the shop's Vyapar: a backup file (`.vyb`) or the Excel
-   exports of items and parties. The importer cannot be written without
-   seeing the real format. The file holds shop data: put it outside the
-   repository.
+**Q4. Vyapar: what else to bring.** The importer is written and was tried on
+the shop's backup (see PROGRESS.md for the figures). It brings products,
+stock, categories and parties with what they owe. Not brought, and waiting
+for a decision:
+1. The 432 past sales. Leave them in Vyapar (recommended: stock and dues are
+   already right), or bring them as old bills for history and reports?
+2. The 28 expenses and their 7 categories (the expenses screen comes in
+   stage 4).
+3. The 30 product photos (product photos come in stage 5; they can be
+   brought then if the import has not been done on the phone yet).
+4. Four transactions of a kind the importer does not know (Vyapar kind 65,
+   ₹570 in all, not counted in what customers owe). What are they in Vyapar?
+5. All 194 parties come in as customers. Are any of them suppliers?
 
-**Q3. Label printer model.** "Hirobot" is the make. The model number (on the
-sticker under the printer) decides between TSPL, ZPL, CPCL and ESC/POS.
-Needed before stage 5.
+**Q3. Label printer command language.** "4BARCODE 4B-2054N" is a driver name
+shared by several relabelled printers; most speak TSPL, some ZPL. Please
+print the printer's self-test page (switch off, hold the feed button, switch
+on, release after it starts printing) and send a photo of it. Needed before
+stage 5.
 
 **Q7. GitHub repository for releases.** Its name is needed when the update
-check is built (stage 5). It must be a public repository, or the phone
-cannot read it without a secret.
+check is built (stage 5). It must be public.
 
 **Downloads.** A yes is still needed for the Capacitor plugins and the first
 Android build (asked on 29 December 2026).
