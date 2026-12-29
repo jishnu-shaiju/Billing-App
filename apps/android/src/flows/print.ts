@@ -1,6 +1,8 @@
-import { addPrintJob, comingOfferLines, getPrintJob, getSettings, printJobDone, printJobFailed, type Bill, type ShopSettings, type Voucher } from '@shop/data'
-import { buildReceipt, buildRegisterReport, buildSampleReceipt, concatBytes, createEscPosDriver, documentToText, drawerKickBytes, receiptCopies, type PrintDocument, type ReceiptBill, type ReceiptOptions, type ReceiptShop, type RegisterReportData } from '@shop/printing'
+import { addPrintJob, comingOfferLines, getPhoto, getPrintJob, getSettings, printJobDone, printJobFailed, SHOP_LOGO, type Bill, type ShopSettings, type Voucher } from '@shop/data'
+import { buildReceipt, buildRegisterReport, buildSampleReceipt, concatBytes, createEscPosDriver, documentToText, drawerKickBytes, receiptCopies, paperDots, type PrintDocument, type RasterImage, type ReceiptBill, type ReceiptOptions, type ReceiptShop, type RegisterReportData } from '@shop/printing'
+import { logoSize, logoToRaster } from '@shop/printing/logo'
 import type { Shop } from '../platform/boot'
+import { picturePixels } from './billCanvas'
 
 /*
  * Receipts. A sale is saved first. Its receipt is then made, put in the
@@ -10,9 +12,9 @@ import type { Shop } from '../platform/boot'
 
 export type PrintOutcome = { state: 'printed' } | { state: 'no-printer' } | { state: 'failed'; message: string }
 
-const shopOf = (settings: ShopSettings): ReceiptShop => ({ name: settings.storeName, address: settings.address, phone: settings.phone, gstin: settings.gstNumber, upiId: settings.upiId, upiName: settings.upiName })
+export const shopOf = (settings: ShopSettings): ReceiptShop => ({ name: settings.storeName, address: settings.address, phone: settings.phone, gstin: settings.gstNumber, upiId: settings.upiId, upiName: settings.upiName })
 
-const optionsOf = (settings: ShopSettings): ReceiptOptions => ({
+export const optionsOf = (settings: ShopSettings): ReceiptOptions => ({
   paperWidth: settings.paperWidth, language: settings.receiptLanguage, productNameMode: settings.receiptProductNameMode, footer: settings.receiptFooter, upiQr: settings.receiptUpiQr,
 })
 
@@ -30,9 +32,9 @@ export function receiptBillOf(bill: Bill): ReceiptBill {
   }
 }
 
-/** `comingSoon`: offers that start in the next days, printed at the foot when the shop has switched that on. */
-export function receiptDocument(bill: Bill, settings: ShopSettings, comingSoon: string[] = []): PrintDocument {
-  const document = buildReceipt(receiptBillOf(bill), shopOf(settings), { ...optionsOf(settings), comingSoon })
+/** `comingSoon`: offers that start in the next days, printed at the foot when the shop has switched that on. `logo`: the shop's logo as dots (receiptLogo), printed above the shop's name. */
+export function receiptDocument(bill: Bill, settings: ShopSettings, comingSoon: string[] = [], logo: RasterImage | null = null): PrintDocument {
+  const document = buildReceipt(receiptBillOf(bill), shopOf(settings), { ...optionsOf(settings), comingSoon, logo })
   if (bill.status === 'cancelled') document.blocks.unshift({ kind: 'text', text: '*** CANCELLED ***', align: 'center', bold: true })
   return document
 }
@@ -40,6 +42,38 @@ export function receiptDocument(bill: Bill, settings: ShopSettings, comingSoon: 
 /** The bill as plain text, for the Share button. */
 export function billAsText(bill: Bill, settings: ShopSettings): string {
   return documentToText(receiptDocument(bill, { ...settings, receiptUpiQr: false })).join('\n')
+}
+
+/** The logo as it was last made into dots, so that it is read and worked out once, not for every receipt. */
+let keptLogo: { photoId: string; dots: number; image: RasterImage | null } | null = null
+
+/**
+ * The shop's logo (Settings › About the shop) as dots for the top of a
+ * receipt: at most two thirds of the paper wide and 25 mm tall. Null when the
+ * shop has none. It never throws and never waits long: a logo that cannot be
+ * read is left off and the receipt prints without it.
+ */
+export async function receiptLogo(shop: Shop, settings: ShopSettings): Promise<RasterImage | null> {
+  try {
+    const photo = await getPhoto(shop.ctx, 'shop', SHOP_LOGO)
+    if (!photo) return null
+    const dots = paperDots(settings.paperWidth)
+    if (keptLogo && keptLogo.photoId === photo.id && keptLogo.dots === dots) return keptLogo.image
+    let image: RasterImage | null = null
+    try {
+      const { pixels, width, height } = await picturePixels(`data:${photo.mime};base64,${photo.data}`)
+      const made = logoToRaster(pixels, width, height, logoSize(width, height, Math.round((dots * 2) / 3)))
+      // An all-white picture has nothing to print.
+      image = made.height > 0 ? made : null
+    } catch {
+      image = null
+    }
+    // A picture that could not be read is remembered too, so it holds up one receipt at most.
+    keptLogo = { photoId: photo.id, dots, image }
+    return image
+  } catch {
+    return null
+  }
 }
 
 async function encode(shop: Shop, document: PrintDocument, settings: ShopSettings): Promise<Uint8Array> {
@@ -70,7 +104,7 @@ export async function printBill(shop: Shop, bill: Bill, reprint = false): Promis
     const settings = await getSettings(shop.ctx)
     if (!settings.receiptPrinter) return { state: 'no-printer' }
     const comingSoon = settings.receiptComingOffers && bill.status !== 'cancelled' ? await comingOfferLines(shop.ctx).catch(() => []) : []
-    const receipt = await encode(shop, receiptDocument(bill, settings, comingSoon), settings)
+    const receipt = await encode(shop, receiptDocument(bill, settings, comingSoon, await receiptLogo(shop, settings)), settings)
     const copies = reprint ? 1 : receiptCopies(settings.receiptCopies)
     const parts: Uint8Array[] = []
     // The drawer opens before the paper comes out, only for a sale that took cash.
@@ -100,7 +134,11 @@ export async function printRegisterReport(shop: Shop, summary: RegisterReportDat
 export async function printTest(shop: Shop): Promise<void> {
   const settings = await getSettings(shop.ctx)
   if (!settings.receiptPrinter) throw new Error('No receipt printer is chosen. Choose one in More › Printer.')
-  await shop.platform.printer.send(settings.receiptPrinter, await encode(shop, buildSampleReceipt(settings), settings))
+  const sample = buildSampleReceipt(settings)
+  // The test print shows the logo too, so the owner can see how it comes out without making a sale.
+  const logo = await receiptLogo(shop, settings)
+  if (logo) sample.blocks.unshift({ kind: 'image', image: logo, align: 'center' })
+  await shop.platform.printer.send(settings.receiptPrinter, await encode(shop, sample, settings))
 }
 
 /** A gift voucher as a slip for the customer: its worth, its code (also as a QR code to scan at the till) and its last day. */

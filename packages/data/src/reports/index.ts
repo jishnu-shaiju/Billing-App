@@ -5,6 +5,7 @@ import type { SqlValue } from '../driver'
 import { getSettings } from '../settings'
 import { expiryReport } from '../stockTasks/expiry'
 import { ACCOUNT_REPORTS } from './accounts'
+import { SLOW_STOCK_REPORT } from './slowStock'
 import { SUPPLIER_REPORTS } from './suppliers'
 
 /*
@@ -262,3 +263,5 @@ export * from './packs'
 import { B2B_REPORT } from './packs'
 // Added here, after everything above exists, because packs.ts itself reads this file.
 REPORTS.splice(REPORTS.findIndex((report) => report.id === 'gst-hsn') + 1, 0, B2B_REPORT)
+// Slow and old stock sits with the other stock lists, after Low stock.
+REPORTS.splice(REPORTS.findIndex((report) => report.id === 'stock-low') + 1, 0, SLOW_STOCK_REPORT)

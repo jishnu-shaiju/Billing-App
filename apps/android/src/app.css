@@ -303,3 +303,47 @@ button.dashed { border-style: dashed; color: var(--go-text); background: none; }
 .grid button { min-height: 80px; }
 .find select { flex: 0 0 auto; width: auto; max-width: 46%; }
 .foot > button:only-child { width: 100%; }
+
+/* Pictures */
+.thumb { border-radius: 10px; object-fit: cover; flex: none; background: var(--raise); border: 1px solid var(--line); }
+i.thumb.none { font-style: normal; display: grid; place-items: center; font-weight: 700; color: var(--soft); }
+.photo-field { display: flex; flex-direction: column; gap: 6px; }
+.photo-row { display: flex; gap: 10px; align-items: stretch; }
+.photo-big { width: 120px; height: 120px; border-radius: 14px; object-fit: cover; background: var(--raise); border: 1px solid var(--line); flex: none; }
+i.photo-big.none { font-style: normal; display: grid; place-items: center; font-size: 2rem; opacity: 0.7; }
+.photo-acts { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.photo-acts button { min-height: 42px; padding: 6px 10px; font-size: 0.9rem; }
+
+/* The bill: often-sold items, undo */
+.quick h2 { margin-top: 0; }
+.quick-row { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 6px; scrollbar-width: none; }
+.quick-row::-webkit-scrollbar { display: none; }
+.quick-row button { flex: none; width: 92px; min-height: 0; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 0.74rem; font-weight: 600; line-height: 1.2; box-shadow: var(--shadow); }
+.quick-row button span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; text-align: center; }
+.toast.undo { display: flex; align-items: center; gap: 8px; background: var(--on); color: var(--on-ink); }
+.toast.undo span { flex: 1; min-width: 0; }
+.empty button { margin-top: 10px; }
+
+/* Designs: one dress in many sizes and colours (the size × colour grid). */
+table.size-grid { border-collapse: collapse; width: 100%; font-size: 0.9rem; white-space: nowrap; }
+table.size-grid th, table.size-grid td { padding: 6px 8px; text-align: center; border-bottom: 1px solid var(--line); min-width: 56px; }
+table.size-grid tbody tr:last-child th, table.size-grid tbody tr:last-child td { border-bottom: 0; }
+table.size-grid thead th { background: var(--raise); color: var(--soft); font-size: 0.78rem; font-weight: 700; }
+table.size-grid th:first-child { text-align: left; position: sticky; left: 0; background: var(--raise); color: var(--ink); font-weight: 600; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+table.size-grid thead th:first-child { color: var(--soft); font-weight: 400; font-size: 0.72rem; }
+table.size-grid td .none { color: var(--soft); }
+table.size-grid td button.badge { min-width: 44px; min-height: 40px; border: 0; font-size: 0.95rem; padding: 4px 10px; border-radius: 10px; }
+table.size-grid td button.badge.off { opacity: 0.5; }
+table.size-grid td input { width: 60px; min-height: 40px; padding: 4px 6px; text-align: center; }
+.card.who > .grow-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.card.who > .grow-text small { color: var(--soft); font-size: 0.8rem; overflow-wrap: anywhere; }
+
+/* Alteration orders and estimates */
+.tiles.order-tiles { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tiles.order-tiles .tile { padding: 9px 8px; border-radius: 12px; align-items: flex-start; }
+.tiles.order-tiles .tile span { font-size: 0.72rem; line-height: 1.2; }
+.order-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.order-work { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.measure-row { display: flex; align-items: center; gap: 8px; }
+.measure-row input { flex: 1 1 0; min-width: 0; }
+.measure-row .measure-name { flex: 1 1 0; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }

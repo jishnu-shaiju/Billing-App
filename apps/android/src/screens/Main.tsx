@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { getSettings, type Actor, type SignedInUser } from '@shop/data'
+import { alterationCounts, getSettings, type Actor, type SignedInUser } from '@shop/data'
 import { BACK_LEVEL, useBack } from '../back'
 import { dailyBackupIfDue } from '../flows/backup'
+import { refreshReminders } from '../flows/reminders'
 import { useLang } from '../lang'
 import type { Shop } from '../platform/boot'
 import { Bills } from './Bills'
 import { Customers } from './Customers'
 import { Home } from './Home'
+import { Labels } from './Labels'
 import { Lock } from './Lock'
 import { More } from './More'
 import { Products } from './Products'
@@ -24,8 +26,10 @@ export interface Session {
 
 /** The app after sign-in: the tabs, the lock that comes down when the phone is left alone, and the daily backup. */
 export function Main({ shop, user, onSignOut, onUser }: { shop: Shop; user: SignedInUser; onSignOut: () => void; onUser: (user: SignedInUser) => void }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const [tab, setTab] = useState<Tab>('home')
+  /** Products whose labels were asked for from a design page. */
+  const [labelsFor, setLabelsFor] = useState<string[] | null>(null)
   const [locked, setLocked] = useState(false)
   const lastTouch = useRef(Date.now())
   const lockAfter = useRef(0)
@@ -53,6 +57,17 @@ export function Main({ shop, user, onSignOut, onUser }: { shop: Shop; user: Sign
     void dailyBackupIfDue(shop, user.fullName)
   }, [shop, user.fullName])
 
+  // Reminders on the phone (when switched on in More): worked out again at start, on coming back to the app
+  // and on coming back to Home, so one that no longer applies (the day was closed, a backup was sent) is taken away.
+  useEffect(() => {
+    const refresh = () => { void alterationCounts(shop.ctx).catch(() => undefined).then((alterations) => refreshReminders(shop, t, lang, alterations ? { alterations } : undefined)) }
+    if (tab === 'home') refresh()
+    const shown = () => { if (document.visibilityState === 'visible') refresh() }
+    document.addEventListener('visibilitychange', shown)
+    return () => document.removeEventListener('visibilitychange', shown)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shop, tab, lang])
+
   const go = useCallback((next: Tab) => setTab(next), [])
   // The phone's back from any other tab comes home; from Home it leaves the app.
   useBack(!locked && tab !== 'home' ? () => setTab('home') : undefined, BACK_LEVEL.tabs)
@@ -78,7 +93,8 @@ export function Main({ shop, user, onSignOut, onUser }: { shop: Shop; user: Sign
         {tab === 'home' && <Home session={session} onLock={() => setLocked(true)} />}
         {/* The bill stays alive behind the other tabs, so looking up a product does not lose it. */}
         <div hidden={tab !== 'sale'} className="keep"><Sale session={session} active={tab === 'sale'} /></div>
-        {tab === 'products' && <Products session={session} />}
+        {tab === 'products' && !labelsFor && <Products session={session} onLabels={setLabelsFor} />}
+        {tab === 'products' && labelsFor && <Labels session={session} productIds={labelsFor} onBack={() => setLabelsFor(null)} />}
         {tab === 'customers' && <Customers session={session} />}
         {tab === 'bills' && <Bills session={session} onBack={() => setTab('home')} />}
         {tab === 'more' && <More session={session} onSignOut={onSignOut} onLock={() => setLocked(true)} onUser={onUser} />}

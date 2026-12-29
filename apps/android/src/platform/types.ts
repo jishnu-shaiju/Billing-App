@@ -45,6 +45,26 @@ export interface BackupSink {
   abort(): Promise<void>
 }
 
+/** One reminder for the phone to show. Without `at` it is shown at once. */
+export interface PhoneNotice {
+  /** The same number again replaces the earlier one. */
+  id: number
+  title: string
+  body: string
+  at?: Date
+}
+
+/** The phone's own notifications. Nothing leaves the phone. */
+export interface Notifier {
+  /** Whether Android lets this app show notifications now. */
+  allowed(): Promise<boolean>
+  /** Asks the person (Android 13+ shows its question once); true when allowed. */
+  ask(): Promise<boolean>
+  schedule(list: PhoneNotice[]): Promise<void>
+  /** Takes back every reminder of this app that is still waiting. */
+  clear(): Promise<void>
+}
+
 export interface Platform {
   /** True on the phone; false in a desktop browser or a test. */
   native: boolean
@@ -76,6 +96,13 @@ export interface Platform {
   biometric: {
     available(): Promise<boolean>
     confirm(title: string, subtitle: string, cancel: string): Promise<boolean>
+  }
+  notify: Notifier
+  /** Saying words instead of typing them, through the phone's own "speak now" window. */
+  speech: {
+    available(): Promise<boolean>
+    /** What was heard; empty when the person closed the window or nothing was understood. */
+    listen(lang: 'en' | 'ml', prompt: string): Promise<string>
   }
   /** Draws a line of text as dots, for words the printer has no letters for (Malayalam). Without it such lines cannot be printed. */
   rasterize?: Rasterizer

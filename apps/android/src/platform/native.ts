@@ -3,7 +3,9 @@ import { biometricAvailable, confirmBiometric } from './biometric'
 import { askPrinterPermission, openBluetoothSettings, pairedPrinters, printerStatus, sendToPrinter } from './btPrinter'
 import { appendTemp, backupSink, deleteBackupFile, deleteTemp, listBackupFiles, openBackupFile, pickFile, printHtml, shareFile, shareText, writeTemp } from './files'
 import { deleteDatabase, openForeignDatabase } from './foreignDb'
+import { phoneNotifier } from './notify'
 import { openShopDatabase } from './shopSqlite'
+import { listenOnce, speechAvailable } from './speech'
 import type { Platform } from './types'
 
 /* The phone, through the app's own Kotlin plugins. In a desktop browser the same calls answer "works only in the Android app". */
@@ -36,6 +38,8 @@ export function nativePlatform(isNative: boolean): Platform {
       available: async () => (await biometricAvailable()).available,
       confirm: confirmBiometric,
     },
+    notify: phoneNotifier,
+    speech: { available: speechAvailable, listen: listenOnce },
     rasterize: typeof document === 'undefined' ? undefined : createCanvasRasterizer(),
     reload: () => window.location.reload(),
   }

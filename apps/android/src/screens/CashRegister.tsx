@@ -3,10 +3,11 @@ import { DENOMINATIONS, countsTotal, type NoteCounts } from '@shop/core/cashRegi
 import { SAFE_DROP_REASON } from '@shop/core/voids'
 import {
   addCashMovement, cancelCashMovement, cashCloseReminder, cashDaySummary, cashDifferenceNeedsApproval, CASH_REASONS, closeCashDay, drawerOverLimit, getSettings, listCashDays, openCashDay, openCashDaySummary,
-  openingSuggestion, ShopError,
+  localDay, openingSuggestion, ShopError,
   type CashDaySummary, type CashMovement,
 } from '@shop/data'
 import { can } from '../can'
+import { shareDaySummary } from '../flows/daySummary'
 import { useLang } from '../lang'
 import { NumberInput, Problem, rupees, Screen, Sheet, shortTime, toNumber, useAction, useLoad } from '../ui'
 import { METHOD_NAMES } from './Customers'
@@ -67,6 +68,7 @@ export function CashRegister({ session, onBack, onPrint }: { session: Session; o
             <h2>{t('The day so far')}</h2>
             <Figures summary={summary} showDrawer={senior} />
             {onPrint && <button type="button" onClick={() => onPrint(summary)}>{t('Print')}</button>}
+            <ShareSummary session={session} showDrawer={senior} />
           </section>
           <Movements movements={summary.movements} onCancel={senior ? (movement) => setSheet({ cancel: movement }) : undefined} />
         </>
@@ -141,6 +143,19 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 }
 
 /** One day's figures. The drawer sum is left out for a Cashier while the day is open, so the count at close is a real count. */
+/** Today in a short message for the owner or a partner, through the share sheet. For those who may see reports. */
+function ShareSummary({ session, showDrawer }: { session: Session; showDrawer: boolean }) {
+  const { t } = useLang()
+  const { busy, error, run } = useAction()
+  if (!can(session.user, 'reports')) return null
+  return (
+    <>
+      <Problem text={error} />
+      <button type="button" disabled={busy} onClick={() => void run(async () => { await shareDaySummary(session.shop, t, { showDrawer }) })}>{t('Share today’s summary')}</button>
+    </>
+  )
+}
+
 function Figures({ summary, showDrawer }: { summary: CashDaySummary; showDrawer: boolean }) {
   const { t } = useLang()
   const s = summary
@@ -411,6 +426,8 @@ function DayView({ session, id, onBack, onPrint }: { session: Session; id: strin
           </div>
           <Figures summary={summary} showDrawer={senior} />
           {onPrint && <button type="button" onClick={() => onPrint(summary)}>{t('Print')}</button>}
+          {/* Only on a day closed today (the page shown right after closing): the message is about today. */}
+          {summary.session.closedAt && localDay(new Date(summary.session.closedAt)) === localDay(session.shop.ctx.now()) && <ShareSummary session={session} showDrawer />}
           <Movements movements={summary.movements} />
         </>
       )}

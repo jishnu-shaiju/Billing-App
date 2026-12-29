@@ -3,13 +3,17 @@ import { DEFAULT_LOYALTY, redeemValue } from '@shop/core/loyalty'
 import { cashSuggestions } from '@shop/core/cashTender'
 import { isValidUpiId, upiPayLink } from '@shop/core/upi'
 import {
-  createCustomer, customerPoints, findVoucher, getProductByCode, getSettings, holdBill, listCustomers, listHeldBills, listProducts, normalizeVoucherCode, releaseHeldBill, saleRules, saveBill, ShopError, voucherProblem, workOutSale,
+  bestSellers, createCustomer, customerPoints, findVoucher, getBill, getProduct, getProductByCode, getSettings, holdBill, listBills, markAlterationBilled, markEstimateBilled, saveEstimate, listCategories, listCustomers, listHeldBills, listProducts, localDay, ownersWithPhoto, normalizeVoucherCode, releaseHeldBill, saleRules, saveBill, ShopError, voucherProblem, workOutSale,
   type Bill, type BillPaymentMethod, type Customer, type HeldBill, type Product, type SaleMath, type SaleRules, type ShopSettings, type Voucher,
 } from '@shop/data'
 import { isSeniorUser } from '../can'
 import { pendingExchange, setPendingExchange, type PendingExchange } from '../flows/exchange'
+import { takeIncomingBill } from '../flows/incoming'
+import { shareBillPicture } from '../flows/billShare'
 import { printBill, type PrintOutcome } from '../flows/print'
 import { useLang } from '../lang'
+import { MicButton } from '../mic'
+import { Thumb } from '../photo'
 import { Chips, NumberInput, Problem, qty, rupees, Sheet, toNumber, useAction, useLoad } from '../ui'
 import type { Session } from './Main'
 
@@ -40,6 +44,9 @@ interface Cart {
   startedAt: string | null
   /** The waiting bill this came from, if any. */
   heldId: string | null
+  /** The estimate or alteration order this bill is for; marked as billed when the bill is saved. */
+  estimateId?: string | null
+  alterationId?: string | null
 }
 
 const EMPTY: Cart = { lines: [], customerId: null, customerName: null, discount: 0, startedAt: null, heldId: null }
@@ -92,6 +99,18 @@ export function Sale({ session, active }: { session: Session; active: boolean })
   const offers = useLoad(() => saleRules(shop.ctx), [shop, active, done])
   const waiting = useLoad(() => listHeldBills<Cart>(shop.ctx, 'parked'), [shop, active])
   const searchBox = useRef<HTMLInputElement>(null)
+  /** A category being looked through, instead of a typed search. */
+  const [browse, setBrowse] = useState<string | null>(null)
+  const [withPhoto, setWithPhoto] = useState<Set<string>>(new Set())
+  /** The line just taken off, so one tap puts it back. */
+  const [removed, setRemoved] = useState<{ line: CartLine; index: number } | null>(null)
+  const categories = useLoad(() => listCategories(shop.ctx), [shop, active])
+  // What sold most in the last 30 days: one tap puts it on the bill.
+  const often = useLoad(async () => {
+    const today = shop.ctx.now()
+    const best = await bestSellers(shop.ctx, localDay(new Date(today.getTime() - 30 * 86400000)), localDay(today), 12)
+    return best.filter((item) => item.productId).slice(0, 10)
+  }, [shop, active, done])
 
   // What is on the bill survives the app being closed.
   useEffect(() => {
@@ -101,13 +120,38 @@ export function Sale({ session, active }: { session: Session; active: boolean })
   // Search as the person types.
   useEffect(() => {
     const text = search.trim()
-    if (text.length < 2) return setResults([])
+    if (text.length < 2 && !browse) return setResults([])
     let live = true
     const timer = setTimeout(() => {
-      void listProducts(shop.ctx, { search: text, limit: 20 }).then((found) => { if (live) setResults(found) }, () => undefined)
+      void listProducts(shop.ctx, text.length >= 2 ? { search: text, limit: 20 } : { categoryId: browse ?? undefined, limit: 60 }).then(async (found) => {
+        const has = await ownersWithPhoto(shop.ctx, 'product', found.map((product) => product.id)).catch(() => new Set<string>())
+        if (live) { setWithPhoto(has); setResults(found) }
+      }, () => undefined)
     }, 120)
     return () => { live = false; clearTimeout(timer) }
-  }, [search, shop])
+  }, [search, browse, shop])
+
+  // An estimate or an alteration charge sent here from another page. What was on the bill waits; it is not lost.
+  useEffect(() => {
+    if (!active) return
+    const incoming = takeIncomingBill()
+    if (!incoming) return
+    void (async () => {
+      if (cart.lines.length > 0) await park()
+      setCart({ ...EMPTY, lines: incoming.lines.map((line) => ({ ...line, key: lineKey() })), customerId: incoming.customerId, customerName: incoming.customerName, discount: incoming.discount, startedAt: shop.ctx.now().toISOString(), estimateId: incoming.estimateId ?? null, alterationId: incoming.alterationId ?? null })
+      setDone(null)
+      setNote({ text: incoming.from, tone: 'ok' })
+    })()
+    // Only when the screen is shown: the cart of that moment is the one to park.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active])
+
+  // The "put it back" offer goes away by itself.
+  useEffect(() => {
+    if (!removed) return
+    const timer = setTimeout(() => setRemoved(null), 7000)
+    return () => clearTimeout(timer)
+  }, [removed])
 
   const roundOff = settings.value?.roundOff ?? true
   const rules = useMemo(() => offers.value ?? NO_RULES(roundOff), [offers.value, roundOff])
@@ -122,7 +166,31 @@ export function Sale({ session, active }: { session: Session; active: boolean })
       return { ...now, lines, startedAt: now.startedAt ?? shop.ctx.now().toISOString() }
     })
     setSearch('')
+    setBrowse(null)
     setResults([])
+  }
+
+  /** One tap on an often-sold item. */
+  async function addById(productId: string) {
+    const product = await getProduct(shop.ctx, productId)
+    if (!product || !product.active) return setNote({ text: t('This product is no longer sold.'), tone: 'bad' })
+    add(product)
+  }
+
+  /** The same items as the last bill, at today's prices. */
+  async function repeatLast() {
+    const [last] = await listBills(shop.ctx, { limit: 1 })
+    const bill = last ? await getBill(shop.ctx, last.id) : null
+    if (!bill) return setNote({ text: t('There is no earlier bill to repeat.'), tone: 'bad' })
+    const lines: CartLine[] = []
+    for (const line of bill.lines) {
+      if (!line.productId) { lines.push({ key: lineKey(), productId: null, name: line.name, unit: line.unit, listPrice: 0, unitPrice: line.unitPrice, quantity: line.quantity, discount: 0, gstRate: line.gstRate, stock: null }); continue }
+      const product = await getProduct(shop.ctx, line.productId)
+      if (product && product.active) lines.push(lineFromProduct(product, line.quantity))
+    }
+    if (lines.length === 0) return setNote({ text: t('The items of the last bill are no longer sold.'), tone: 'bad' })
+    setCart((now) => ({ ...now, lines, startedAt: shop.ctx.now().toISOString() }))
+    setNote({ text: t('The items of bill {number} are on the bill, at today’s prices.', { number: bill.number }), tone: 'ok' })
   }
 
   /** A scanned or typed code. True when a product was found. */
@@ -146,6 +214,10 @@ export function Sale({ session, active }: { session: Session; active: boolean })
   }
 
   function change(key: string, patch: Partial<CartLine> | null) {
+    if (patch === null) {
+      const index = cart.lines.findIndex((l) => l.key === key)
+      if (index >= 0) setRemoved({ line: cart.lines[index], index })
+    }
     setCart((now) => ({ ...now, lines: patch === null ? now.lines.filter((l) => l.key !== key) : now.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) }))
   }
 
@@ -168,6 +240,18 @@ export function Sale({ session, active }: { session: Session; active: boolean })
     }
   }
 
+  /** Keeps the bill as an estimate (a quotation): no stock, no money. The bill screen is cleared for the next customer. */
+  async function asEstimate() {
+    if (cart.lines.length === 0) return
+    try {
+      const estimate = await saveEstimate(shop.ctx, actor, { payload: { ...cart, heldId: null, estimateId: null }, total: totals.total, itemCount: cart.lines.length, customerId: cart.customerId, customerName: cart.customerName }, cart.estimateId ?? undefined)
+      setCart(EMPTY)
+      setNote({ text: t('Saved as estimate {number}. Find it in More › Estimates.', { number: estimate.number }), tone: 'ok' })
+    } catch (problem) {
+      setNote({ text: problem instanceof ShopError ? t(problem.template, problem.vars) : String(problem), tone: 'bad' })
+    }
+  }
+
   async function resume(held: HeldBill<Cart>) {
     if (cart.lines.length > 0) await park()
     setCart({ ...EMPTY, ...held.payload, heldId: held.id })
@@ -180,6 +264,9 @@ export function Sale({ session, active }: { session: Session; active: boolean })
   async function finished(bill: Bill) {
     dropExchange()
     if (cart.heldId) await releaseHeldBill(shop.ctx, actor, cart.heldId).catch(() => undefined)
+    // The estimate or alteration order this bill was for is now billed. The bill itself is already saved, so a problem here must not undo it.
+    if (cart.estimateId) await markEstimateBilled(shop.ctx, actor, cart.estimateId, bill.id).catch(() => undefined)
+    if (cart.alterationId) await markAlterationBilled(shop.ctx, actor, cart.alterationId, bill.id).catch(() => undefined)
     setCart(EMPTY)
     setSheet('none')
     waiting.reload()
@@ -200,6 +287,7 @@ export function Sale({ session, active }: { session: Session; active: boolean })
       <form className="find" onSubmit={submitSearch}>
         <input ref={searchBox} value={search} onChange={(e) => { setSearch(e.target.value); setNote(null) }} placeholder={t('Name or code')} aria-label={t('Find a product')} enterKeyHint="search" autoCapitalize="none" autoCorrect="off" />
         {search !== '' && <button type="button" className="icon-btn" aria-label={t('Clear')} onClick={() => { setSearch(''); setNote(null); searchBox.current?.focus() }}>✕</button>}
+        <MicButton session={session} onHeard={(said) => { setSearch(said); setNote(null) }} onProblem={(text) => setNote({ text, tone: 'bad' })} />
         <button type="button" className="primary" onClick={() => setScanning(true)}>{t('Scan')}</button>
       </form>
       {exchange && (
@@ -209,11 +297,24 @@ export function Sale({ session, active }: { session: Session; active: boolean })
         </p>
       )}
       {note && <p className={`toast ${note.tone}`} role="status">{note.text}</p>}
+      {removed && (
+        <p className="toast undo" role="status">
+          <span>{t('{name} was taken off the bill.', { name: removed.line.name })}</span>
+          <button type="button" className="chip" onClick={() => { setCart((now) => { const lines = [...now.lines]; lines.splice(Math.min(removed.index, lines.length), 0, removed.line); return { ...now, lines } }); setRemoved(null) }}>{t('Put it back')}</button>
+        </p>
+      )}
+      {search.trim().length < 2 && (categories.value?.length ?? 0) > 1 && (
+        <div className="chips pad" role="group" aria-label={t('Category')}>
+          {browse && <button type="button" className="on" onClick={() => { setBrowse(null); setResults([]) }}>✕ {categories.value?.find((c) => c.id === browse)?.name}</button>}
+          {!browse && (categories.value ?? []).map((c) => <button key={c.id} type="button" onClick={() => setBrowse(c.id)}>{c.name}</button>)}
+        </div>
+      )}
       {results.length > 0 ? (
         <div className="body list">
           {results.map((product) => (
             <button key={product.id} type="button" className="row" onClick={() => add(product)}>
-              <span><strong>{product.name}</strong><small>{[product.size, product.colour, product.barcode].filter(Boolean).join(' · ')}{product.trackStock ? ` · ${t('Stock {qty}', { qty: qty(product.stock) })}` : ''}</small></span>
+              <Thumb session={session} ownerId={product.id} name={product.name} has={withPhoto.has(product.id)} />
+              <span className="grow-text"><strong>{product.name}</strong><small>{[product.size, product.colour, product.barcode].filter(Boolean).join(' · ')}{product.trackStock ? ` · ${t('Stock {qty}', { qty: qty(product.stock) })}` : ''}</small></span>
               <span className="right">{rupees(product.sellingPrice)}{inCart(product.id) > 0 && <small className="paid">{t('{qty} on the bill', { qty: qty(inCart(product.id)) })}</small>}</span>
               <b className="plus" aria-hidden="true">+</b>
             </button>
@@ -221,8 +322,21 @@ export function Sale({ session, active }: { session: Session; active: boolean })
         </div>
       ) : (
         <div className="body list">
-          {search.trim().length >= 2 && <p className="hint">{t('Nothing found.')}</p>}
-          {cart.lines.length === 0 && search.trim().length < 2 && <div className="empty"><i aria-hidden="true">🛒</i><p>{t('Scan a barcode or type a name to start the bill.')}</p></div>}
+          {(search.trim().length >= 2 || browse) && <p className="hint">{t('Nothing found.')}</p>}
+          {search.trim().length < 2 && !browse && (often.value?.length ?? 0) > 0 && (
+            <section aria-label={t('Often sold')} className="quick">
+              <h2>{t('Often sold')}</h2>
+              <div className="quick-row">
+                {often.value?.map((item) => (
+                  <button key={item.productId} type="button" onClick={() => void addById(item.productId as string)}>
+                    <Thumb session={session} ownerId={item.productId} name={item.name} size={40} />
+                    <span>{item.name}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {cart.lines.length === 0 && search.trim().length < 2 && <div className="empty"><i aria-hidden="true">🛒</i><p>{t('Scan a barcode or type a name to start the bill.')}</p><button type="button" className="dashed" onClick={() => void repeatLast()}>{t('Repeat the last bill')}</button></div>}
           {cart.lines.map((line, index) => (
             <div key={line.key} className="line">
               <button type="button" className="line-name" onClick={() => setEditing(line)}>
@@ -248,6 +362,7 @@ export function Sale({ session, active }: { session: Session; active: boolean })
           {math.billOffer && <p className="paid">{t('Offer: {name}, less {amount}', { name: math.billOffer.name, amount: rupees(math.billOffer.discount) })}</p>}
           {math.billHint && cart.lines.length > 0 && <p className="hint">{t(math.billHint.template, math.billHint.vars)}</p>}
           <button type="button" className="dashed" onClick={() => setSheet('custom')}>{t('Add an item that is not in Products')}</button>
+          {cart.lines.length > 0 && !cart.alterationId && <button type="button" className="quiet" onClick={() => void asEstimate()}>{t('Save as estimate')}</button>}
         </div>
       )}
       <footer className="foot total-bar">
@@ -366,7 +481,9 @@ export function CustomerSheet({ session, chosen, onClose, onChoose }: { session:
       ) : (
         <>
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Name or phone')} aria-label={t('Find a customer')} autoFocus />
+          <button type="button" className="primary" onClick={() => { setName(/^[\d\s+]+$/.test(search.trim()) ? '' : search.trim()); setPhone(/^[\d\s+]+$/.test(search.trim()) ? search.trim() : ''); setAdding(true) }}><span aria-hidden="true">+ </span>{t('Add a new customer')}</button>
           <div className="list">
+            {found.value && found.value.length === 0 && <p className="hint center">{t('No customer found. Add them as a new customer.')}</p>}
             {chosen && <button type="button" className="row" onClick={() => onChoose(null)}><span>{t('No customer (walk-in)')}</span></button>}
             {(found.value ?? []).map((customer) => (
               <button key={customer.id} type="button" className={`row${customer.id === chosen ? ' on' : ''}`} onClick={() => onChoose(customer)}>
@@ -376,7 +493,6 @@ export function CustomerSheet({ session, chosen, onClose, onChoose }: { session:
               </button>
             ))}
           </div>
-          <button type="button" onClick={() => { setName(/^\d+$/.test(search.trim()) ? '' : search.trim()); setPhone(/^\d+$/.test(search.trim()) ? search.trim() : ''); setAdding(true) }}>{t('Add a new customer')}</button>
         </>
       )}
     </Sheet>
@@ -597,7 +713,8 @@ function PaySheet({ session, cart, settings, rules, exchange, onDiscount, onClos
 }
 
 function BillDone({ session, bill, print, onPrintAgain, onNew }: { session: Session; bill: Bill; print: PrintOutcome | 'printing'; onPrintAgain: () => void; onNew: () => void }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
+  const sending = useAction()
   return (
     <div className="screen">
       <div className="body center-col">
@@ -616,7 +733,11 @@ function BillDone({ session, bill, print, onPrintAgain, onNew }: { session: Sess
             : `${t('The receipt did not print. The bill is saved; print it again when the printer is ready.')} ${print.message ? t(print.message) : ''}`}
         </p>
         <button type="button" className="primary big" onClick={onNew}>{t('New bill')}</button>
-        <button type="button" disabled={print === 'printing'} onClick={onPrintAgain}>{t('Print the receipt again')}</button>
+        <div className="acts">
+          <button type="button" disabled={print === 'printing'} onClick={onPrintAgain}>{t('Print the receipt again')}</button>
+          <button type="button" disabled={sending.busy} onClick={() => void sending.run(() => shareBillPicture(session.shop, bill, lang))}>{t('Send as a picture')}</button>
+        </div>
+        <Problem text={sending.error} />
         <button type="button" className="quiet" onClick={() => session.go('bills')}>{t('Bills')}</button>
       </div>
     </div>

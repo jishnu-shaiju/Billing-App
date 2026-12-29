@@ -2,14 +2,19 @@ import { useState, type FormEvent } from 'react'
 import { STAFF_PERMISSIONS } from '@shop/core/staffPermissions'
 import { isValidUpiId } from '@shop/core/upi'
 import {
-  backupPasswordError, devicePrefixError, dropPrintJob, getSettings, listBackupLog, pendingPrintJobs, previewBillNumber, saveSettings, searchActivity, setBackupPassword, USER_ROLES,
+  backupPasswordError, devicePrefixError, dropPrintJob, getSettings, listBackupLog, pendingPrintJobs, previewBillNumber, saveSettings, searchActivity, setBackupPassword, SHOP_LOGO, USER_ROLES,
   type ShopSettings, type SignedInUser, type UserRole, type UserSummary,
 } from '@shop/data'
 import { can, isAdmin } from '../can'
 import { backupState, makeBackup, sendBackup, shareExisting, thinBackups } from '../flows/backup'
 import { printRegisterReport, printTest, retryPrintJob } from '../flows/print'
 import { LanguageSwitch, useLang } from '../lang'
-import { savedTheme, setTheme, type Theme } from '../theme'
+import { PhotoField } from '../photo'
+import { setIncomingBill, type IncomingBill } from '../flows/incoming'
+import { Alterations } from './Alterations'
+import { Estimates } from './Estimates'
+import { refreshReminders, remindersOn, setRemindersOn } from '../flows/reminders'
+import { savedTextSize, savedTheme, setTextSize, setTheme, type TextSize, type Theme } from '../theme'
 import type { PairedPrinter, PrinterStatus } from '../platform/types'
 import { NumberInput, Problem, Screen, shortTime, toNumber, useAction, useLoad } from '../ui'
 import { fingerprintOn, setFingerprint } from './Lock'
@@ -30,14 +35,23 @@ import { SettingsMore } from './SettingsMore'
 import { Returns } from './Returns'
 import { RestoreStep } from './Setup'
 
-type Page = 'menu' | 'offers' | 'settingsMore' | 'manual' | 'accountant' | 'employees' | 'stock' | 'dues' | 'cash' | 'expenses' | 'suppliers' | 'purchases' | 'reports' | 'returns' | 'labels' | 'settings' | 'backup' | 'printer' | 'staff' | 'me' | 'activity' | 'about' | 'restore'
+type Page = 'menu' | 'alterations' | 'estimates' | 'offers' | 'settingsMore' | 'manual' | 'accountant' | 'employees' | 'stock' | 'dues' | 'cash' | 'expenses' | 'suppliers' | 'purchases' | 'reports' | 'returns' | 'labels' | 'settings' | 'backup' | 'printer' | 'staff' | 'me' | 'activity' | 'about' | 'restore'
 
 export function More({ session, onSignOut, onLock, onUser }: { session: Session; onSignOut: () => void; onLock: () => void; onUser: (user: SignedInUser) => void }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const { user, shop } = session
   const [page, setPage] = useState<Page>('menu')
   const back = () => setPage('menu')
   const [theme, setThemeNow] = useState<Theme>(savedTheme())
+  const [textSize, setTextSizeNow] = useState<TextSize>(savedTextSize())
+  const [reminders, setReminders] = useState(remindersOn())
+  const [remindersNote, setRemindersNote] = useState('')
+  async function toggleReminders(wanted: boolean) {
+    const on = await setRemindersOn(shop, wanted)
+    setReminders(on)
+    setRemindersNote(wanted && !on ? t('Notifications are blocked for this app. Allow them in the phone’s settings, then switch this on again.') : '')
+    if (on) await refreshReminders(shop, t, lang)
+  }
 
   if (page === 'dues') return <Dues session={session} onBack={back} />
   if (page === 'stock') return <Stock session={session} onBack={back} />
@@ -53,6 +67,30 @@ export function More({ session, onSignOut, onLock, onUser }: { session: Session;
   if (page === 'reports') return <Reports session={session} onBack={back} />
   if (page === 'returns') return <Returns session={session} onBack={back} />
   if (page === 'labels') return <Labels session={session} onBack={back} />
+  if (page === 'alterations') {
+    return <Alterations session={session} onBack={back} onBill={(order) => {
+      void getSettings(shop.ctx).then((settings) => {
+        setIncomingBill({
+          lines: [{ productId: null, name: `${t('Alteration')} ${order.number}: ${order.work}`.slice(0, 100), unit: null, listPrice: 0, unitPrice: order.charge, quantity: 1, discount: 0, gstRate: settings.defaultGstRate, stock: null }],
+          customerId: order.customerId, customerName: order.customerId ? order.customerName : null, discount: 0, alterationId: order.id,
+          from: t('Alteration order {number} is on the bill. Take the money as usual.', { number: order.number }),
+        })
+        setPage('menu')
+        session.go('sale')
+      })
+    }} />
+  }
+  if (page === 'estimates') {
+    return <Estimates session={session} onBack={back} onUse={(estimate) => {
+      const cart = (estimate.payload ?? {}) as Partial<IncomingBill>
+      setIncomingBill({
+        lines: Array.isArray(cart.lines) ? cart.lines : [], customerId: cart.customerId ?? estimate.customerId ?? null, customerName: cart.customerName ?? estimate.customerName ?? null, discount: Number(cart.discount) || 0, estimateId: estimate.id,
+        from: t('Estimate {number} is on the bill. Check the prices, then take the money.', { number: estimate.number }),
+      })
+      setPage('menu')
+      session.go('sale')
+    }} />
+  }
   if (page === 'settings') return <Settings session={session} onBack={back} />
   if (page === 'backup') return <Backup session={session} onBack={back} onRestore={() => setPage('restore')} />
   if (page === 'restore') return <RestoreStep shop={shop} onBack={() => setPage('backup')} />
@@ -82,6 +120,8 @@ export function More({ session, onSignOut, onLock, onUser }: { session: Session;
         <Item icon="🧾" name={t('Bills')} onClick={() => session.go('bills')} />
         <Item icon="↩️" name={t('Returns')} onClick={() => setPage('returns')} />
         <Item icon="🎁" name={t('Offers and gift vouchers')} onClick={() => setPage('offers')} />
+        <Item icon="📝" name={t('Estimates')} onClick={() => setPage('estimates')} />
+        <Item icon="🧵" name={t('Alteration orders')} onClick={() => setPage('alterations')} />
       </div>
       <h2>{t('Money')}</h2>
       <div className="grid money">
@@ -120,11 +160,20 @@ export function More({ session, onSignOut, onLock, onUser }: { session: Session;
           <button key={choice} type="button" className={theme === choice ? 'on' : ''} aria-pressed={theme === choice} onClick={() => { setTheme(choice); setThemeNow(choice) }}>{t(THEME_NAMES[choice])}</button>
         ))}
       </div>
+      <div className="seg" role="group" aria-label={t('Size of the words')}>
+        {(['normal', 'large', 'larger'] as const).map((choice) => (
+          <button key={choice} type="button" className={textSize === choice ? 'on' : ''} aria-pressed={textSize === choice} onClick={() => { setTextSize(choice); setTextSizeNow(choice) }}>{t(SIZE_NAMES[choice])}</button>
+        ))}
+      </div>
+      <h2>{t('Reminders')}</h2>
+      <label className="check"><input type="checkbox" checked={reminders} onChange={(e) => void toggleReminders(e.target.checked)} /><span>{t('Remind me on this phone: backup, closing the day, follow-ups, stock that ran out')}</span></label>
+      {remindersNote && <p className="warn">{remindersNote}</p>}
       <button type="button" className="quiet" onClick={onSignOut}>{t('Sign out')}</button>
     </Screen>
   )
 }
 
+const SIZE_NAMES: Record<TextSize, string> = { normal: 'Normal words', large: 'Big words', larger: 'Bigger words' }
 const THEME_NAMES: Record<Theme, string> = { system: 'Phone setting', light: 'Light', dark: 'Dark' }
 
 function Item({ icon, name, onClick }: { icon: string; name: string; onClick: () => void }) {
@@ -170,6 +219,8 @@ function Settings({ session, onBack }: { session: Session; onBack: () => void })
         <label>{t('GST number (leave empty if the shop has none)')}<input value={form.gstNumber} onChange={(e) => set('gstNumber', e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>
         <label>{t('UPI ID for the pay QR code')}<input value={form.upiId} onChange={(e) => set('upiId', e.target.value)} autoCapitalize="none" autoCorrect="off" placeholder="name@bank" /></label>
         <label>{t('Name shown in the UPI app')}<input value={form.upiName} onChange={(e) => set('upiName', e.target.value)} /></label>
+        <PhotoField session={session} ownerKind="shop" ownerId={SHOP_LOGO} label={t('Shop logo')} longSide={384} mime="image/png" />
+        <p className="hint">{t('The logo is printed at the top of receipts and shown on bills you send as a picture. A plain dark logo on a white background prints best. It is kept as soon as you choose it.')}</p>
 
         <h2>{t('Billing')}</h2>
         <label>{t('Bill number prefix')}<input value={form.invoicePrefix} onChange={(e) => set('invoicePrefix', e.target.value)} maxLength={3} autoCapitalize="characters" autoCorrect="off" /></label>

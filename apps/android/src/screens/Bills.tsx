@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { cancelBill, getBill, getSettings, listBills, localDay, returnableLines, salesTotals, ShopError, valueOfReturn, type Bill } from '@shop/data'
 import { isSeniorUser } from '../can'
 import { setPendingExchange } from '../flows/exchange'
+import { shareBillPdf, shareBillPicture } from '../flows/billShare'
 import { billAsText, printBill, type PrintOutcome } from '../flows/print'
 import { useLang } from '../lang'
 import { NumberInput, Problem, qty, rupees, Screen, Sheet, shortTime, toNumber, useAction, useLoad } from '../ui'
@@ -55,8 +56,9 @@ export function Bills({ session, onBack }: { session: Session; onBack: () => voi
 }
 
 function BillView({ session, id, onClose }: { session: Session; id: string; onClose: () => void }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const { shop, user } = session
+  const sending = useAction()
   const [cancelling, setCancelling] = useState(false)
   const [print, setPrint] = useState<PrintOutcome | 'printing' | null>(null)
   const [returning, setReturning] = useState<'return' | 'exchange' | null>(null)
@@ -107,6 +109,11 @@ function BillView({ session, id, onClose }: { session: Session; id: string; onCl
       )}
       <button type="button" className="primary" disabled={print === 'printing'} onClick={() => printAgain(bill)}>{t('Print the receipt')}</button>
       <button type="button" onClick={() => void share(bill)}>{t('Share')}</button>
+      <div className="acts">
+        <button type="button" disabled={sending.busy} onClick={() => void sending.run(() => shareBillPicture(shop, bill, lang))}>{t('Send as a picture')}</button>
+        <button type="button" disabled={sending.busy} onClick={() => void sending.run(() => shareBillPdf(shop, bill, lang))}>{t('Print or save as PDF')}</button>
+      </div>
+      <Problem text={sending.error} />
       {bill.status !== 'cancelled' && <button type="button" onClick={() => setReturning('return')}>{t('Take items back')}</button>}
       {bill.status !== 'cancelled' && <button type="button" onClick={() => setReturning('exchange')}>{t('Exchange for other items')}</button>}
       {bill.status !== 'cancelled' && <button type="button" className="danger" onClick={() => setCancelling(true)}>{t('Cancel this bill')}</button>}

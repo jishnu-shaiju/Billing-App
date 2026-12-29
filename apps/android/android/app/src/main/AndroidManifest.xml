@@ -63,4 +63,17 @@
 
     <!-- Backups in Documents/ShopBackups: Android 10+ needs no permission (MediaStore); Android 8 and 9 need this one. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
+    <!-- Reminders shown by the phone itself (backup, closing the day): Android 13+ asks the person first. No exact alarms are used. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Saying a product name: Android 11+ shows the phone's speech recogniser to this app only when it is named here. No microphone permission: the recogniser holds it. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 </manifest>

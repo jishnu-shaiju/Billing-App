@@ -22,5 +22,26 @@ export function setTheme(theme: Theme): void {
 /** Call once at start: applies the saved choice and follows the phone when it changes. */
 export function startTheme(): void {
   applyTheme()
+  applyTextSize()
   if (typeof matchMedia === 'function') matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme())
+}
+
+/* How big the words are. Everything on screen is sized from this one number. */
+export type TextSize = 'normal' | 'large' | 'larger'
+const SIZE_KEY = 'ui.text'
+const SIZES: Record<TextSize, string> = { normal: '16px', large: '18px', larger: '20px' }
+
+export function savedTextSize(): TextSize {
+  const found = localStorage.getItem(SIZE_KEY)
+  return found === 'large' || found === 'larger' ? found : 'normal'
+}
+
+export function applyTextSize(size: TextSize = savedTextSize()): void {
+  document.documentElement.style.fontSize = SIZES[size]
+}
+
+export function setTextSize(size: TextSize): void {
+  if (size === 'normal') localStorage.removeItem(SIZE_KEY)
+  else localStorage.setItem(SIZE_KEY, size)
+  applyTextSize(size)
 }

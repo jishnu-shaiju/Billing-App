@@ -9,6 +9,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(BtPrinterPlugin::class.java)
         registerPlugin(ShopFilesPlugin::class.java)
         registerPlugin(ShopBiometricPlugin::class.java)
+        registerPlugin(ShopSpeechPlugin::class.java)
         super.onCreate(savedInstanceState)
     }
 }

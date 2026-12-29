@@ -593,9 +593,9 @@ describe('the backup password', () => {
 })
 
 describe('schema versions', () => {
-  // A made-up second schema version, to try what the one real version cannot show.
+  // A made-up next schema version, to try what the real versions cannot show.
   const V2: Migration = {
-    version: 2,
+    version: MIGRATIONS.length + 1,
     name: 'test: nicknames',
     sql: "ALTER TABLE customers ADD COLUMN nickname TEXT; UPDATE customers SET nickname = 'was ' || name; CREATE TABLE test_notes (id TEXT PRIMARY KEY, body TEXT NOT NULL);",
   }
@@ -627,7 +627,7 @@ describe('schema versions', () => {
     await expect(restoreBackup(target, memorySource(sink.bytes()), BACKUP_PASSWORD)).rejects.toThrow(/^This backup was made by a newer version of the app\. Update the app on this phone first, then restore\.$/)
     expect(await target.all("SELECT name FROM sqlite_master WHERE type = 'table'")).toEqual([])
     // An app that knows that schema takes it.
-    expect((await restoreBackup(target, memorySource(sink.bytes()), BACKUP_PASSWORD, { migrations: BOTH })).schema).toEqual({ from: 2, to: 2 })
+    expect((await restoreBackup(target, memorySource(sink.bytes()), BACKUP_PASSWORD, { migrations: BOTH })).schema).toEqual({ from: BOTH.length, to: BOTH.length })
   })
 
   it('a backup from an older schema is restored, then brought up to date', async () => {
@@ -636,7 +636,7 @@ describe('schema versions', () => {
     const report = await restoreBackup(target, memorySource(file), BACKUP_PASSWORD, { migrations: BOTH })
     expect(report.schema).toEqual({ from: MIGRATIONS.length, to: MIGRATIONS.length + 1 })
     expect(report.rows).toBe(rows)
-    expect(await target.all('SELECT version FROM schema_migrations ORDER BY version')).toEqual([{ version: 1 }, { version: 2 }])
+    expect(await target.all('SELECT version FROM schema_migrations ORDER BY version')).toEqual(BOTH.map((m) => ({ version: m.version })))
     // The migration ran over the restored rows.
     expect(await target.all('SELECT name, nickname FROM customers')).toEqual([{ name: 'Rahim', nickname: 'was Rahim' }])
     expect(await target.all('SELECT * FROM test_notes')).toEqual([])

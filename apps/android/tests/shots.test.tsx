@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'vitest'
-import { createCategory, createCustomer, createProduct, saveBill, saveSettings, type Actor } from '@shop/data'
+import { addVariants, createAlteration, createCategory, createCustomer, createProduct, saveBill, saveSettings, type Actor } from '@shop/data'
 import { LangProvider } from '../src/lang'
 import { openShop } from '../src/platform/boot'
 import { Customers } from '../src/screens/Customers'
@@ -45,6 +45,8 @@ describe.skipIf(!OUT)('pages to look at', () => {
     await createCustomer(shop.ctx, actor, { name: 'Anu', phone: '9847000001' })
     await saveBill(shop.ctx, actor, { lines: [{ productId: products[0], quantity: 2, unitPrice: 250 }], paymentMethod: 'cash' })
     await saveBill(shop.ctx, actor, { lines: [{ productId: products[1], quantity: 1, unitPrice: 425 }], paymentMethod: 'credit', customerId: latha })
+    await createAlteration(shop.ctx, actor, { customerName: 'Latha Krishnan', customerPhone: '9847012345', work: 'Shorten the sleeves and take in the waist', charge: 250, advanceNoted: 100, promisedDay: '2026-12-29', measurements: [{ name: 'Waist', value: '32' }] })
+    await addVariants(shop.ctx, actor, { name: 'Anarkali Kurti', categoryId: cats[0], sellingPrice: 899, gstRate: 5, unit: 'Nos', cells: [{ size: 'S', colour: 'Red', openingStock: 2 }, { size: 'M', colour: 'Red', openingStock: 0 }, { size: 'L', colour: 'Red', openingStock: 5 }, { size: 'S', colour: 'Blue', openingStock: 1 }, { size: 'M', colour: 'Blue', openingStock: 4 }] })
     const session = { shop, user: first.user, actor, go: () => undefined } as unknown as Session
     const wrap = (node: React.ReactNode) => render(<LangProvider><div className="app"><div className="app-body">{node}</div><nav className="tabs"><button className="on"><span>🏠</span>Home</button><button><span>🧾</span>Bill</button><button><span>📦</span>Products</button><button><span>👥</span>Customers</button><button><span>☰</span>More</button></nav></div></LangProvider>)
 
@@ -74,6 +76,12 @@ describe.skipIf(!OUT)('pages to look at', () => {
     await screen.findByLabelText('Name')
     save('product-edit'); cleanup()
 
+    wrap(<Products session={session} />)
+    await user.click(await screen.findByRole('button', { name: 'Designs' }))
+    await user.click(await screen.findByRole('button', { name: /Anarkali/ }))
+    await new Promise((done) => setTimeout(done, 400))
+    save('design'); cleanup()
+
     wrap(<Customers session={session} />)
     await screen.findByText(/Latha/)
     save('customers')
@@ -84,7 +92,7 @@ describe.skipIf(!OUT)('pages to look at', () => {
 
     wrap(<More session={session} onSignOut={() => undefined} onLock={() => undefined} onUser={() => undefined} />)
     save('more'); cleanup()
-    const pages = ['Returns', 'Offers and gift vouchers', 'Cash register', 'Expenses', 'Money to collect', 'Reports', 'Files for the accountant', 'Stock', 'Purchases', 'Suppliers', 'Labels', 'Employees', 'Staff', 'My PIN and password', 'Activity log', 'Printer', 'Backup', 'Settings', 'More settings', 'User guide', 'About']
+    const pages = ['Estimates', 'Alteration orders', 'Returns', 'Offers and gift vouchers', 'Cash register', 'Expenses', 'Money to collect', 'Reports', 'Files for the accountant', 'Stock', 'Purchases', 'Suppliers', 'Labels', 'Employees', 'Staff', 'My PIN and password', 'Activity log', 'Printer', 'Backup', 'Settings', 'More settings', 'User guide', 'About']
     for (const page of pages) {
       wrap(<More session={session} onSignOut={() => undefined} onLock={() => undefined} onUser={() => undefined} />)
       await user.click(screen.getByRole('button', { name: page }))

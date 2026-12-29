@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import {
-  createCustomer, customerDues, customerLedger, customerTotals, deleteCustomer, getCustomer, getSettings, listCustomers, receivePayment, refundAdvance, updateCustomer, writeOffDues,
+  createCustomer, customerDues, customerLedger, customerTotals, deleteCustomer, getBill, getCustomer, getSettings, listBills, listCustomers, localDay, receivePayment, refundAdvance, updateCustomer, writeOffDues,
   type Customer,
 } from '@shop/data'
 import { can } from '../can'
@@ -66,7 +66,10 @@ function CustomerView({ session, id, onClose }: { session: Session; id: string; 
   const data = useLoad(async () => {
     const [customer, ledger, dues, settings] = await Promise.all([getCustomer(shop.ctx, id), customerLedger(shop.ctx, id, 100), customerDues(shop.ctx, id), getSettings(shop.ctx)])
     // Open bills with their due dates; a payment that was taken back does not make the debt look new.
-    return { customer, ledger, open: dues?.row.open ?? [], settings }
+    // What this customer bought before: the last bills with their items, newest first.
+    const recent = await listBills(shop.ctx, { customerId: id, limit: 8 })
+    const bought = (await Promise.all(recent.filter((bill) => bill.status !== 'cancelled').map((bill) => getBill(shop.ctx, bill.id)))).filter((bill) => bill !== null)
+    return { customer, ledger, open: dues?.row.open ?? [], settings, bought }
   }, [shop, id, sheet, editing, credit])
   const customer = data.value?.customer
 
@@ -83,6 +86,18 @@ function CustomerView({ session, id, onClose }: { session: Session; id: string; 
     void shop.platform.files.shareText(t('Reminder'), text).catch(() => undefined)
   }
 
+  /** A greeting to send on the customer’s birthday, with the shop's name. The shopkeeper adds any offer in their own words. */
+  function greet() {
+    if (!customer || !data.value) return
+    const shopName = data.value.settings.storeName
+    const text = lang === 'ml'
+      ? `${customer.name}, ജന്മദിനാശംസകൾ! 🎂 ${shopName}-ന്റെ സ്നേഹാശംസകൾ. ഈ ആഴ്ച കടയിൽ വരുമ്പോൾ നിങ്ങൾക്കായി ഒരു സമ്മാനം കാത്തിരിക്കുന്നു.`
+      : `Happy birthday, ${customer.name}! 🎂 Warm wishes from ${shopName}. A small gift is waiting for you when you visit us this week.`
+    void shop.platform.files.shareText(t('Birthday greeting'), text).catch(() => undefined)
+  }
+  const today = localDay(shop.ctx.now())
+  const birthdayToday = !!customer.birthday && customer.birthday.slice(5) === today.slice(5)
+
   return (
     <Screen title={customer.name} onBack={onClose} action={<button type="button" className="chip" onClick={() => setEditing(true)}>{t('Change')}</button>}>
       <div className={`tile across ${customer.balance > 0 ? 'bad' : customer.balance < 0 ? 'good' : ''}`}>
@@ -90,8 +105,10 @@ function CustomerView({ session, id, onClose }: { session: Session; id: string; 
         <strong>{rupees(Math.abs(customer.balance), true)}</strong>
         <small>{[customer.phone, customer.area, customer.creditLimit > 0 ? t('limit {amount}', { amount: rupees(customer.creditLimit) }) : ''].filter(Boolean).join(' · ')}</small>
       </div>
+      {birthdayToday && <button type="button" className="alert info" onClick={greet}>🎂 {t('Birthday today. Tap to send a greeting.')}</button>}
       <button type="button" className="primary" onClick={() => setSheet('pay')}>{t('Money received')}</button>
       <div className="acts">
+        {customer.birthday && !birthdayToday && <button type="button" onClick={greet}>{t('Birthday greeting')}</button>}
         <button type="button" onClick={() => setCredit(true)}>{t('Dues and follow-up')}</button>
         {customer.balance > 0 && <button type="button" onClick={remind}>{t('Send a reminder')}</button>}
         {customer.balance > 0 && user.role !== 'Cashier' && <button type="button" className="danger" onClick={() => setSheet('writeoff')}>{t('Write off')}</button>}
@@ -101,6 +118,19 @@ function CustomerView({ session, id, onClose }: { session: Session; id: string; 
         <section>
           <h2>{t('Unpaid bills, oldest first')}</h2>
           <div className="list">{data.value?.open.map((bill, index) => <div key={bill.invoiceId ?? `open-${index}`} className="row plain"><span><strong>{bill.number ?? t(LEDGER_NAMES[bill.kind] ?? 'Owed from before')}</strong><small>{dayText(bill.date)} · {bill.overdueDays > 0 ? t('{days} days late', { days: bill.overdueDays }) : t('due {date}', { date: dayText(bill.dueDate) })}</small></span><span className="owes">{rupees(bill.due, true)}</span></div>)}</div>
+        </section>
+      )}
+      {(data.value?.bought.length ?? 0) > 0 && (
+        <section>
+          <h2>{t('Bought before')}</h2>
+          <div className="list">
+            {data.value?.bought.map((bill) => (
+              <div key={bill.id} className="row plain">
+                <span><strong>{bill.lines.map((line) => `${line.name}${line.quantity === 1 ? '' : ` × ${line.quantity}`}`).join(', ')}</strong><small>{bill.number} · {dayText(bill.billDate.slice(0, 10))}</small></span>
+                <span className="right">{rupees(bill.total)}</span>
+              </div>
+            ))}
+          </div>
         </section>
       )}
       <section>

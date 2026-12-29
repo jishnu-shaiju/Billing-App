@@ -183,3 +183,24 @@ printer. This section finds out whether the printer speaks TSPL at all.
 5. More › Display › Dark. Expect: every page turns dark at once, the status bar too. Close and open the app: still dark.
 6. More › Display › Phone setting, then switch the phone itself between light and dark. Expect: the app follows.
 7. Home on your phone: say whether everything fits on one screen without scrolling, and whether any text is cut or overlapping (send a screenshot if so). Do the same for Customers, a customer's page, and Products in Malayalam.
+
+## J. New features (photos, designs, quick bill, sharing, orders, reminders)
+
+Before installing: make a backup and send it off the phone (More › Backup). The app upgrades the data on first start.
+
+1. Install over the old app and open it. Expect: all your products, customers and bills are still there.
+2. Products › open a product › Photo › Take a photo. Expect: the photo shows on the page, in the product list and when the product is found on the Bill screen. Choose one from the gallery for another product.
+3. Products › Designs › New design: one name, sizes S M L, two colours, some stock. Expect: a grid with the stock in each box; tapping a box opens that product. "Print labels for all" opens Labels with them.
+4. Bill: after a few sales, "Often sold" shows items — tap one. Tap a category chip and pick an item. Take a line off with −, then "Put it back". On an empty bill tap "Repeat the last bill".
+5. Bill › Customer: "Add a new customer" is at the top; type a phone number first and check it is carried into the form.
+6. Bill › the microphone: say a product name in English, then in Malayalam. Try once in aeroplane mode. Note which work. (No microphone button means the phone has no speech app.)
+7. More › Settings › Shop logo: choose a logo. More › Printer › test receipt: the logo is on top, sharp, about 2.5 cm high at most.
+8. After a sale, "Send as a picture" › WhatsApp. Expect: a clean readable bill with the logo. From Bills, also try "Print or save as PDF". Try one credit bill and one with the app in Malayalam.
+9. Bill: add items › "Save as estimate". More › Estimates › open it › share it › "Make the bill" › Pay. Expect: stock goes down only at the bill; the estimate then shows as billed.
+10. More › Alteration orders › New order with measurements, charge and a promised day. Mark Ready (share the "ready" message), Delivered, then "Make the bill" and take the money. Expect: the order shows as billed.
+11. More › Cash register › "Share today’s summary". Check the figures against Home.
+12. More › Reports › Slow and old stock. Check two or three lines against what you know has not been selling.
+13. More › Reminders: switch on and allow notifications. With no backup sent recently, a reminder should come within a few minutes. Leave the register day open past the closing reminder time: "Close the day" should come. Close the day before that time on another day: none should come.
+14. More › Display › Bigger words: look at Home, Bill and a product page for cut-off text.
+15. A customer with a birthday: open them on that date (or set today as the birthday to try) and send the greeting. "Bought before" lists their earlier bills.
+16. Purchases › open a saved purchase › Photo of the supplier’s bill. Expect: the photo can be read when opened again.

@@ -1,19 +1,29 @@
-import { lazy, Suspense, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useRef, useState, type FormEvent } from 'react'
 import {
-  adjustStock, createCategory, createProduct, deleteProduct, getProduct, getProductByCode, getSettings, listCategories, listProducts, listStockMovements, updateProduct,
+  adjustStock, createCategory, createProduct, deleteProduct, getProduct, getProductByCode, getSettings, listCategories, listProducts, listStockMovements, ownersWithPhoto, updateProduct,
   type Product, type ProductInput,
 } from '@shop/data'
 import { can } from '../can'
 import { useLang } from '../lang'
+import { MicButton } from '../mic'
+import { PhotoField, Thumb } from '../photo'
 import { Chips, NumberInput, Problem, qty, rupees, Screen, Sheet, shortTime, toNumber, useAction, useLoad } from '../ui'
 import type { Session } from './Main'
+import { DesignList, DesignPage, VariantForm } from './products/Designs'
 
 const Scanner = lazy(() => import('../scan/Scanner').then((m) => ({ default: m.Scanner })))
 const PAGE = 50
 export const UNITS = ['Nos', 'Pcs', 'Kg', 'g', 'L', 'ml', 'Mtr', 'Pkt', 'Box', 'Set', 'Pair', 'Dozen']
 
-/** The product list: find, add, change, and see or correct the stock. */
-export function Products({ session }: { session: Session }) {
+/** Marks "start a new design" in place of a style code. */
+const NEW_DESIGN = '\u0000new'
+
+/**
+ * The product list: find, add, change, and see or correct the stock. A shop
+ * with sizes and colours can also see the list as designs. `onLabels` is what
+ * "Print labels for all" on a design calls; without it the button is not shown.
+ */
+export function Products({ session, onLabels }: { session: Session; onLabels?: (productIds: string[]) => void }) {
   const { t } = useLang()
   const { shop, user } = session
   const [search, setSearch] = useState('')
@@ -22,11 +32,18 @@ export function Products({ session }: { session: Session }) {
   const [limit, setLimit] = useState(PAGE)
   const [open, setOpen] = useState<{ id: string | null; barcode?: string } | null>(null)
   const [scanning, setScanning] = useState(false)
+  const [view, setView] = useState<'products' | 'designs'>('products')
+  const [design, setDesign] = useState<string | null>(null)
   const mayEdit = can(user, 'products')
+  const sized = useLoad(async () => (await getSettings(shop.ctx)).sizeAndColour, [shop]).value ?? false
+  const withPhoto = useRef<Set<string>>(new Set())
   const categories = useLoad(() => listCategories(shop.ctx), [shop, open])
   const list = useLoad(async () => {
     const settings = await getSettings(shop.ctx)
-    return listProducts(shop.ctx, { search, categoryId: categoryId || undefined, lowOnly, shopLowStock: settings.lowStockDefault, includeInactive: true, limit })
+    const products = await listProducts(shop.ctx, { search, categoryId: categoryId || undefined, lowOnly, shopLowStock: settings.lowStockDefault, includeInactive: true, limit })
+    // Asked once for the whole page, so a row without a picture asks nothing.
+    withPhoto.current = await ownersWithPhoto(shop.ctx, 'product', products.map((p) => p.id))
+    return products
   }, [shop, search, categoryId, lowOnly, limit, open])
 
   async function scanned(code: string) {
@@ -38,11 +55,31 @@ export function Products({ session }: { session: Session }) {
   }
 
   if (open) return <ProductEdit session={session} id={open.id} barcode={open.barcode} onClose={() => setOpen(null)} />
+  if (design === NEW_DESIGN) return <VariantForm session={session} onClose={() => setDesign(null)} onSaved={(styleCode) => setDesign(styleCode)} />
+  if (design) return <DesignPage session={session} styleCode={design} onBack={() => setDesign(null)} onOpenProduct={(id) => setOpen({ id })} onLabels={onLabels} />
+
+  const designs = sized && view === 'designs'
+  const switcher = sized && (
+    <div className="seg" role="group" aria-label={t('Show')}>
+      <button type="button" className={designs ? '' : 'on'} aria-pressed={!designs} onClick={() => setView('products')}>{t('Products')}</button>
+      <button type="button" className={designs ? 'on' : ''} aria-pressed={designs} onClick={() => setView('designs')}>{t('Designs')}</button>
+    </div>
+  )
+  if (designs) {
+    return (
+      <Screen title={t('Products')} action={mayEdit ? <button type="button" className="chip" onClick={() => setDesign(NEW_DESIGN)}>{t('New design')}</button> : undefined}>
+        {switcher}
+        <DesignList session={session} onOpen={setDesign} />
+      </Screen>
+    )
+  }
 
   return (
     <Screen title={t('Products')} action={mayEdit ? <button type="button" className="chip" onClick={() => setOpen({ id: null })}>{t('Add')}</button> : undefined}>
+      {switcher}
       <div className="find">
         <input value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE) }} placeholder={t('Name or code')} aria-label={t('Find a product')} autoCapitalize="none" autoCorrect="off" />
+        <MicButton session={session} onHeard={(said) => { setSearch(said); setLimit(PAGE) }} />
         <button type="button" className="primary" onClick={() => setScanning(true)}>{t('Scan')}</button>
       </div>
       <div className="chips pad" role="group" aria-label={t('Category')}>
@@ -54,7 +91,8 @@ export function Products({ session }: { session: Session }) {
       <div className="list">
         {(list.value ?? []).map((product) => (
           <button key={product.id} type="button" className={`row${product.active ? '' : ' off'}`} onClick={() => setOpen({ id: product.id })}>
-            <span>
+            <Thumb session={session} ownerId={product.id} name={product.name} has={withPhoto.current.has(product.id)} />
+            <span className="grow-text">
               <strong>{product.name}</strong>
               <small>{[product.size, product.colour, product.categoryName, product.barcode].filter(Boolean).join(' · ')}{product.active ? '' : ` · ${t('not sold')}`}</small>
             </span>
@@ -138,6 +176,7 @@ function ProductEdit({ session, id, barcode, onClose }: { session: Session; id: 
           {mayStock && <button type="button" onClick={() => setStockSheet(true)}>{t('Correct the stock')}</button>}
         </div>
       )}
+      {id && product && <PhotoField session={session} ownerKind="product" ownerId={id} label={t('Photo')} disabled={!mayEdit} />}
       <form onSubmit={submit}>
         <fieldset disabled={!mayEdit}>
           <label>{t('Name')}<input value={form.name} onChange={(e) => set('name', e.target.value)} required /></label>
@@ -172,6 +211,7 @@ function ProductEdit({ session, id, barcode, onClose }: { session: Session; id: 
             </div>
           )}
           {id && <label className="check"><input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} /><span>{t('This product is sold')}</span></label>}
+          {!id && <p className="hint">{t('A photo can be added after saving: open the product again.')}</p>}
           <Problem text={error} />
           {mayEdit && <button className="primary" type="submit" disabled={busy}>{busy ? t('Please wait…') : t('Save')}</button>}
           {mayEdit && id && user.role !== 'Cashier' && <button type="button" className="danger" disabled={busy} onClick={remove}>{t('Remove this product')}</button>}

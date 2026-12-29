@@ -8,6 +8,7 @@ import {
 } from '@shop/data'
 import { can, isSeniorUser } from '../can'
 import { useLang } from '../lang'
+import { PhotoField } from '../photo'
 import { NumberInput, Problem, qty, rupees, Screen, Sheet, toNumber, useAction, useLoad } from '../ui'
 import type { Session } from './Main'
 import { dayText, ReasonSheet, SUPPLIER_METHOD_NAMES, SupplierEdit } from './Suppliers'
@@ -357,6 +358,8 @@ function PurchaseView({ session, id, onClose }: { session: Session; id: string; 
         <div className="sum-row"><dt>{t('Paid now')}{purchase.paymentMethod ? ` (${t(SUPPLIER_METHOD_NAMES[purchase.paymentMethod] ?? purchase.paymentMethod)})` : ''}</dt><dd>{rupees(purchase.paidNow, true)}</dd></div>
         <div className="sum-row"><dt>{t('Went on the account')}</dt><dd>{rupees(purchase.total - purchase.paidNow, true)}</dd></div>
       </dl>
+      {/* 900 pixels on the long side: a bill stays readable and the picture stays under the size the shop's data accepts. */}
+      <PhotoField session={session} ownerKind="purchase" ownerId={purchase.id} label={t('Photo of the supplier’s bill')} longSide={900} />
       {(data.value?.returns.length ?? 0) > 0 && (
         <section>
           <h2>{t('Goods sent back')}</h2>

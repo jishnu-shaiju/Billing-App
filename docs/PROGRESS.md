@@ -414,3 +414,28 @@ Decided myself: no figures or rules changed, only how they are shown. Icons are 
 Checked: every main page and every page under More was rendered at phone width in light and dark and looked at (`apps/android/tests/shots.test.tsx`, runs only with `SHOTS=<folder>`). Tests for the back order and the theme choice: `apps/android/tests/back.test.tsx`.
 
 Could not be tested here: the back gesture and dark mode on a real phone, and how the Malayalam text fits the new tiles. Checklist section I.
+
+## Usage features round (29 Dec 2026)
+
+Schema: version 1 is now frozen (the app is on the owner's phone). Version 2 adds only new tables: `photos`, `alteration_orders`, `estimates`. A phone with data gains them at its next start.
+
+Built:
+- Product photos (kept inside the shop's data, so the backup carries them), shown in Products, in bill search and in "Often sold".
+- Designs: one dress in many sizes and colours as a size × colour grid (Products › Designs, when "size and colour" is on); add many at once; labels for a whole design.
+- Bill screen: "Often sold" one-tap items (last 30 days), category chips to browse, "Put it back" after taking a line off, "Repeat the last bill" (at today's prices), new-customer button at the top of the customer sheet, microphone beside the search.
+- A bill as a picture or a PDF page to send; shop logo (Settings) on receipts and on shared bills.
+- Alteration orders (More › Alteration orders) and Estimates (Bill › "Save as estimate", More › Estimates).
+- Daily summary to share (Cash register), Slow and old stock report (Reports), phone reminders (More › Reminders, off until switched on), customer "Bought before" and birthday greeting, text size (More › Display), photo of the supplier's bill on a purchase.
+
+Decided myself (money, stock, tax — say if any should change):
+- An alteration order moves no money and no stock. The advance is only a note on the order; the hint tells the shopkeeper to take it on a bill or in Customers › Money received. On delivery "Make the bill" puts the charge on the Bill screen as a one-off line at the shop's default GST rate, and the money is taken the normal way.
+- An estimate moves no stock and no money. Made into a bill later, it goes through the Bill screen with the prices it was saved with; the shopkeeper is told to check them.
+- "Repeat the last bill" uses today's prices, not the old bill's.
+- Slow stock: listed when stock is above zero and nothing sold since the first day of the chosen dates; cancelled bills do not count as sales.
+- The daily summary uses only existing totals. The cash-in-drawer line shows only to those who may approve.
+- The logo prints whenever one exists (no switch); it is printed black-or-white, so a simple dark logo works best.
+- Reminders: at most one per kind per day; between 21:00 and 09:30 they wait until 09:30. Times are not exact (no exact-alarm permission is asked).
+- New download: `@capacitor/local-notifications` 6.1.3 (0.4 MB).
+
+Could not be tested here (checklist section J): camera and gallery for photos, the logo on the real printer, the look of the bill picture and sending it by WhatsApp, notifications, the microphone (works without internet only if the phone has the offline speech pack for the language; Malayalam often has none), the upgrade of the data already on the phone to schema 2 (tested on a made-up older database only).
+Not restricted by role: anyone signed in can make and cancel alteration orders and estimates (cancels go in the activity log).

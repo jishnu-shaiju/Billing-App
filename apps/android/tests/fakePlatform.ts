@@ -2,7 +2,7 @@ import Database from 'better-sqlite3'
 import type { SqlDriver } from '@shop/data'
 import { blankRaster } from '@shop/printing'
 import { betterSqliteDriver } from '../../../packages/data/src/drivers/betterSqlite'
-import type { BackupFile, PickedFile, Platform } from '../src/platform/types'
+import type { BackupFile, PhoneNotice, PickedFile, Platform } from '../src/platform/types'
 
 /*
  * A stand-in for the phone: databases in memory (kept by name, like files),
@@ -22,6 +22,12 @@ export interface FakePhone {
   reloads: number
   fingerOk: boolean
   temp: Map<string, Uint8Array>
+  /** Reminders waiting to be shown, and whether Android lets the app show any ('ask': the person says yes when asked; 'never': says no). */
+  notices: PhoneNotice[]
+  notifyAllowed: boolean | 'ask' | 'never'
+  /** What the "speak now" window hears next, in order; nothing queued means the person closed it. */
+  speechNext: string[]
+  speechAsked: Array<{ lang: 'en' | 'ml'; prompt: string }>
 }
 
 function fileFrom(name: string, bytes: Uint8Array): PickedFile {
@@ -45,6 +51,7 @@ export function fakePhone(): FakePhone {
   }
   const phone: FakePhone = {
     printed: [], shared: [], pages: [], backups: new Map(), reloads: 0, fingerOk: true, temp: new Map(),
+    notices: [], notifyAllowed: true, speechNext: [], speechAsked: [],
     printer: { on: true, paired: [{ name: 'KP307', address: '00:11:22:33:44:55' }] },
     pickNext: (name, bytes) => { picked = { name, bytes } },
     platform: {
@@ -103,6 +110,17 @@ export function fakePhone(): FakePhone {
         printHtml: async (html, jobName) => { phone.pages.push({ html, jobName }) },
       },
       biometric: { available: async () => true, confirm: async () => phone.fingerOk },
+      notify: {
+        allowed: async () => phone.notifyAllowed === true,
+        ask: async () => { if (phone.notifyAllowed === 'ask') phone.notifyAllowed = true; return phone.notifyAllowed === true },
+        // The same id again replaces the earlier one, as on the phone.
+        schedule: async (list) => { phone.notices = [...phone.notices.filter((old) => !list.some((next) => next.id === old.id)), ...list] },
+        clear: async () => { phone.notices = [] },
+      },
+      speech: {
+        available: async () => true,
+        listen: async (lang, prompt) => { phone.speechAsked.push({ lang, prompt }); return phone.speechNext.shift() ?? '' },
+      },
       // Draws nothing: enough to prove a Malayalam line goes out as a picture.
       rasterize: (_line, widthDots) => blankRaster(widthDots, 30),
       reload: () => { phone.reloads += 1 },
