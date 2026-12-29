@@ -29,6 +29,10 @@ export async function openDatabase(db: SqlDriver, options: { deviceName?: string
 
 export * from './activity'
 export * from './billNumbers'
+export * from './bills'
+export * from './customers'
+export * from './heldBills'
+export * from './printJobs'
 export * from './categories'
 export * from './context'
 export * from './products'

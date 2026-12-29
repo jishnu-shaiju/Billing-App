@@ -21,7 +21,9 @@
     "@shop/core": "0.1.0",
     "@shop/data": "0.1.0",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react-dom": "^18.2.0",
+    "@shop/printing": "0.1.0",
+    "fflate": "^0.8.2"
   },
   "devDependencies": {
     "@capacitor/cli": "^6.2.1",
