@@ -411,5 +411,7 @@ Bluetooth. Two things are needed before stage 5:
 2. A photo of its self-test page (switch off, hold the feed button, switch
    on, release when it starts printing), which names the command language.
 
-**Downloads.** A yes is still needed for the Capacitor plugins and the first
-Android build (asked on 29 December 2026).
+**Update check (Q7).** Not built: it needs the network, and phase one has no
+network code. Say whether it should be built now or with phase two.
+
+**What is built and what is not** is recorded in `docs/PROGRESS.md`.

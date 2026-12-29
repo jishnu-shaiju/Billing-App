@@ -50,7 +50,7 @@ Bluetooth (owner's word; its command language is still not confirmed).
 
 Still open: Q3 the label printer's command language (self-test page).
 
-## Stage 2: skeleton, core rules, schema v1, data layer — in progress
+## Stage 2: skeleton, core rules, schema v1, data layer — done
 
 Done:
 
@@ -178,6 +178,112 @@ Next:
    colour switch, "Import from Vyapar" (pick the `.vyb`, show the report),
    the backup password.
 
+## Stage 3: sign-in, products, billing, receipt, backup and restore — built, waiting for the phone checklist
+
+Commit `f967add`. Set-up wizard (owner, recovery code, shop details, size and
+colour option, Vyapar import, backup password), sign-in, PIN lock and user
+switching, products, customers, the Bill screen (search, camera scan, cart
+kept across restarts, waiting bills, cash / UPI QR / card / credit / split,
+Manager approval), bills list with reprint, share and cancel, receipt on the
+Bluetooth printer with a print queue, daily encrypted backup with thinning,
+Send backup, reminder, restore onto a new phone.
+
+Checked here: one test drives the whole journey on a made-up phone (set-up,
+product, bill, receipt bytes, printer off → sale saved and job queued, daily
+backup, send, wrong password refused, restore on a second phone with the same
+device id, bill numbers and stock). The debug APK builds.
+
+**Not usable in the shop yet in the sense of the brief**: nothing has run on
+a real phone. `docs/PHONE-CHECKLIST.md` sections A to G must be run first.
+
+## Stages 4 and 5 — built, same condition
+
+Commit `adadd94`, and the commit after it for offers, accountant files and
+settings.
+
+| Area | Data tests | Screen tests | Notes |
+| --- | --- | --- | --- |
+| Suppliers and purchases, supplier returns | 24 | 2 | No hold/resume of a purchase, no bill photo, no supplier merge or score |
+| Cash register day, expenses, Vyapar expenses | 35 | 5 | No spot check, hand-over or safe balance |
+| Sales returns, refund, exchange | 21 + 5 | 6 + 1 | Store credit goes on the customer's account, not a voucher |
+| Labels (TSPL) | 46 (printing) | 5 | Driver written from the manual; never met the printer |
+| Stock table, count, wastage, repack, reorder, seasons, expiry | 30 | 12 | "Shelf empty" at the till is not wired |
+| Customer dues follow-up | 22 | 5 | No loyalty cards |
+| Employees, attendance, roster, leave, advances, salary | 31 | 3 | No photo or papers; reduced scorecard |
+| Reports, monthly profit, CSV / Excel / print | 14 | 2 | See PARITY section 17 for what is left |
+
+## Decisions made in stages 3 to 5 (say so if any is wrong)
+
+Money, stock and tax:
+
+- **Monthly profit** = sales without GST (less returns) − purchase cost of
+  the goods sold (less the cost of what came back) − stock lost − expenses −
+  staff cost. Staff cost is salary handed over + advances given − advances
+  paid back, from the Salary screen. A salary also typed under Expenses would
+  be counted twice.
+- **Stock lost** counts every movement that takes stock out without a sale:
+  write-offs, downward corrections, a count that comes up short, and stock
+  used in the shop, at the cost stored on the movement.
+- **Purchase cost is before GST**; GST is added on top per line. Rounding is
+  per line, so a purchase can differ from the supplier's bill by a paisa.
+- **A return** gives back what was really paid for the line (bill discount
+  shared out, GST inside), first reducing what is still unpaid on that bill.
+  Damaged items come back into stock and go straight out as a write-off.
+- **Exchange**: the credit note and the new bill are saved together. The
+  returned value pays the new bill first; anything left over goes back by
+  cash, UPI or card. A bill with a return on it, or paid by exchange, cannot
+  be cancelled.
+- **Overdue stop rule** (off until set under Money to collect): a cashier
+  cannot give more credit to a customer whose oldest bill is long overdue; a
+  Manager can approve it on the spot. Writing off dues needs a Manager.
+- **Drawer expense** is one cash-out row; the drawer reads cash movements
+  only and the profit reads expenses only, so it is counted once in each.
+- **Salary and advances paid in cash do not touch the cash register** by
+  themselves; the screen reminds the person to enter the cash out.
+- **Label price** prints without paise when whole; MRP prints only when above
+  the selling price.
+
+Technical:
+
+- A problem a person can cause is a `ShopError` whose English sentence is the
+  translation key; screens say it through `t()`.
+- Restore writes into a new database file and switches to it; the old file
+  stays until the restore has worked.
+- A receipt in a language other than English is sent as a picture, because
+  the printer has no Malayalam letters.
+- Permissions for product, customer, supplier and purchase edits are checked
+  on the screens (`can`); the data layer checks seniority for bills, cancels,
+  returns, write-offs, pay and credit rules.
+- Schema version 1 is written in parts, one file per area, and is not frozen
+  until the first install in the shop.
+- The backup key is kept in `local_meta` on the phone (never in a backup).
+  Fingerprint is a yes/no convenience on top of the PIN, not a key. "Sent off
+  the phone" means the share screen was opened; the app cannot know whether
+  the file was really saved elsewhere.
+- Making a backup blocks the database while it runs (about 4 seconds for
+  221,000 rows on this computer).
+- The Android manifest has the INTERNET permission from the Capacitor
+  template. No code in the app uses the network.
+- `@capacitor/share`, `filesystem`, `preferences` and `app` are still listed
+  as dependencies but unused; the app's own Kotlin plugins do that work.
+- A backup test looked for the two characters `$2` inside encrypted bytes and
+  failed by chance now and then; it now looks for `$2b$`.
+
+## Not built in phase one (plain list)
+
+- **Update check against the GitHub releases page** (answer Q7). It is
+  network code, and the brief says no network code in phase one. The setting
+  for the repository name exists. Needs the owner's word.
+- Product photos (and Vyapar's item photos), shop logo.
+- Photo and papers of an employee.
+- A4 sheets beyond what goes through Android's print screen as a page.
+- Loyalty cards as PDF.
+- Spot check, hand-over and safe balance in the cash register.
+- Hold and resume of a purchase; photo of the supplier's bill; supplier
+  merge, score, draft order.
+- Report filters and drilling into a line.
+- Scale barcode stickers.
+
 ## Decisions made without asking
 
 - Marked as drop without a question: several delivery addresses per customer
@@ -257,5 +363,13 @@ Next:
 
 ## Cannot be tested here
 
-- Bluetooth printing, camera scanning, fingerprint: each will get a checklist
-  for a real phone.
+Nothing has run on a phone. Everything native is compiled only: the SQLite
+plugin, Bluetooth printing, files and share, fingerprint, camera scanning,
+the print screen, drawing Malayalam for receipts and labels. The receipt
+printer (Posiflow KP307) may be Bluetooth Classic or BLE; the driver assumes
+Classic. The label printer's command language is assumed to be TSPL.
+`docs/PHONE-CHECKLIST.md` (sections A to H) is the list to run; results are
+awaited before the app is used in the shop.
+
+The Malayalam was written by the developer's tools and should be read by a
+native speaker before the shop uses it.
