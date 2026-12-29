@@ -1,0 +1,22 @@
+{
+  "name": "@shop/data",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./drivers/betterSqlite": "./src/drivers/betterSqlite.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@shop/core": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.0",
+    "@types/node": "^18.19.0",
+    "better-sqlite3": "^11.10.0"
+  }
+}

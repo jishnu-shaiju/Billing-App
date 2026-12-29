@@ -1,0 +1,28 @@
+import type { SqlDriver } from './driver'
+import { ensureDevice, type Device } from './device'
+import { migrate, type MigrationResult } from './migrate'
+import { MIGRATIONS } from './schema'
+
+export type { RawConnection, RunResult, SqlDriver, SqlValue } from './driver'
+export { serialized } from './driver'
+export { ensureDevice, isBillLetter, type Device } from './device'
+export { isId, newId } from './ids'
+export { currentVersion, migrate, type Migration, type MigrationResult } from './migrate'
+export { LOCAL_TABLES, MIGRATIONS, SHOP_TABLES } from './schema'
+export { checkTotals, rebuildTotals, type TotalMismatch } from './totals'
+export { fromMilli, fromPaise, toMilli, toPaise } from './units'
+
+export interface OpenedDatabase {
+  db: SqlDriver
+  device: Device
+  migration: MigrationResult
+}
+
+/** Brings a database to the newest schema and makes sure this install has its device id. */
+export async function openDatabase(db: SqlDriver, options: { deviceName?: string; now?: () => Date } = {}): Promise<OpenedDatabase> {
+  const now = options.now ?? (() => new Date())
+  await db.exec('PRAGMA foreign_keys = ON')
+  const migration = await migrate(db, MIGRATIONS, now)
+  const device = await ensureDevice(db, options.deviceName, now)
+  return { db, device, migration }
+}
