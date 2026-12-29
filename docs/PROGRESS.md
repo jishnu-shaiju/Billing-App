@@ -36,7 +36,11 @@ Third round (29 December 2026): the Vyapar backup was given
 (`/home/jishnu/Downloads/SNEHAAS_29-12-2026_10.09.12.vyb`, shop data, never
 copy it into the repository); label printer driver name "4BARCODE 4B-2054N".
 
-Still open: Q4 what else to bring from Vyapar (sales, expenses, photos),
+Fourth round (29 December 2026): the Vyapar import must be offered in the
+first set-up of the app; past sales stay in Vyapar; no party is a supplier;
+the four transactions of the unknown kind stay behind.
+
+Still open: Q4 whether to bring Vyapar's expenses and photos,
 Q3 the label printer's command language (self-test page), Q7 the name of the
 GitHub repository, and a yes for the Android downloads.
 
@@ -74,6 +78,12 @@ Done:
     `stock.ts` (movement, adjust, shelf count, history), `billNumbers.ts`
     (`INV-A-2627-00001`, next and preview).
 
+  - `users.ts` (`Users`): first Admin with a recovery code, sign-in with a
+    five-tries lock, PIN sign-in and the switch list, approval by a Manager
+    on the spot, change and reset of passwords, recovery of the Admin
+    password, roles (never without a working Admin), extra permissions.
+    Hashes are bcryptjs: cost 10 for passwords and the recovery code, cost 4
+    for PINs. `loginThrottle.ts` is the old one, copied.
   - `import/vyapar.ts`: import of a Vyapar backup into an empty shop, in one
     transaction, with a report. Written against Vyapar database format 112.
 
@@ -90,7 +100,7 @@ Verified, and how:
   categories, 30 photos, a second firm. The shop has no GST number, no
   purchases, no units and no Malayalam names in Vyapar.
 - `npm test` in `packages/core`: 82 files, 511 tests pass (Node 18, Vitest).
-- `npm test` in `packages/data`: 5 files, 73 tests pass against an in-memory
+- `npm test` in `packages/data`: 6 files, 90 tests pass against an in-memory
   SQLite 3.49 through better-sqlite3. `tests/queries.test.ts` covers every
   query listed above. The schema and driver tests cover the driver (rollback,
   queueing, nesting), migrations (fresh, repeat, later version, failed
@@ -131,8 +141,7 @@ Not verified / not done yet:
 Next:
 
 1. Prune the delivery leftovers in `packages/core`.
-2. Remaining queries for stage 3, each with tests: users and sign-in
-   (bcryptjs is in the npm cache), customers, saving a bill in one
+2. Remaining queries for stage 3, each with tests: customers, saving a bill in one
    transaction (port `invoiceValidation`; bill, lines, payments, stock
    movements, customer ledger, bill number), held and parked bills, bill
    lists. The core rules use numeric ids (`id: number` in `types.ts`); the
@@ -141,7 +150,10 @@ Next:
 3. Add the bill and customer queries to the speed script.
 4. With a yes for the downloads: `apps/android` (React, Vite, Capacitor) and
    the Capacitor SQLite adapter.
-5. Commit, then stage 3.
+5. Commit, then stage 3. The first set-up screen must offer: language, the
+   first Admin (show the recovery code once), shop details, the size and
+   colour switch, "Import from Vyapar" (pick the `.vyb`, show the report),
+   the backup password.
 
 ## Decisions made without asking
 
@@ -181,6 +193,14 @@ Next:
 - On the phone the importer will need the `.vyb` unzipped (fflate) and the
   `.vyp` opened through the Capacitor SQLite driver; that part waits for the
   Android shell.
+- A PIN gets a quick hash (bcrypt cost 4) so that unlocking and switching
+  user are instant; with only 10,000 to 1,000,000 possible PINs a slow hash
+  would not protect it anyway. What protects it is the five-tries lock, and
+  the phone's own screen lock if the phone is stolen. Password hashing took
+  about 70 ms on this computer; to be measured on the phone.
+- The recovery code is 16 letters and digits, kept only as a bcrypt hash in
+  the settings table (so it travels with a backup), and replaced by a new
+  one each time it is used.
 - A product with no barcode gets `BC` + the phone's letter + 7 random
   characters (the old app used `BC` + 8).
 - The bill prefix setting defaults to `INV`; auto lock defaults to 2 minutes

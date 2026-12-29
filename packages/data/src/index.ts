@@ -39,3 +39,4 @@ export * from './stock'
 export function shopContext(opened: OpenedDatabase, now: () => Date = () => new Date()): import('./context').Ctx {
   return { db: opened.db, device: opened.device, now }
 }
+export * from './users'

@@ -13,7 +13,8 @@
     "speed": "vitest run --config vitest.speed.config.ts"
   },
   "dependencies": {
-    "@shop/core": "0.1.0"
+    "@shop/core": "0.1.0",
+    "bcryptjs": "^3.0.3"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.0",

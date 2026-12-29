@@ -334,7 +334,9 @@ Changes that apply to every kept line and are not repeated below:
 
 - drop — Importer for the old `pos.sqlite` (the shop does not use the old application).
 - keep — Importer for the shop's Vyapar backup: shop name, categories, products with stock, parties with what they owe; a report of what was changed and what was left behind.
-- ask (Q4) — Whether past sales, expenses and product photos from Vyapar are also brought over.
+- keep — "Import from Vyapar" is offered in the first set-up of the app, with the report shown at the end.
+- drop — Past sales from Vyapar (they stay in Vyapar).
+- ask (Q4) — Whether expenses and product photos from Vyapar are also brought over.
 
 ## 22. Added by the owner on 29 December 2026 (dress stock, accounts)
 
@@ -397,19 +399,11 @@ Changes that apply to every kept line and are not repeated below:
 
 ## Still open
 
-**Q4. Vyapar: what else to bring.** The importer is written and was tried on
-the shop's backup (see PROGRESS.md for the figures). It brings products,
-stock, categories and parties with what they owe. Not brought, and waiting
-for a decision:
-1. The 432 past sales. Leave them in Vyapar (recommended: stock and dues are
-   already right), or bring them as old bills for history and reports?
-2. The 28 expenses and their 7 categories (the expenses screen comes in
-   stage 4).
-3. The 30 product photos (product photos come in stage 5; they can be
-   brought then if the import has not been done on the phone yet).
-4. Four transactions of a kind the importer does not know (Vyapar kind 65,
-   ₹570 in all, not counted in what customers owe). What are they in Vyapar?
-5. All 194 parties come in as customers. Are any of them suppliers?
+**Q4. Vyapar: expenses and photos.** Answered on 29 December 2026: past
+sales stay in Vyapar; none of the parties is a supplier; the four
+transactions of the unknown kind stay behind and are named in the report;
+the import is offered in the first set-up. Not answered yet: should the 28
+expenses and the 30 product photos be brought over once those screens exist?
 
 **Q3. Label printer command language.** "4BARCODE 4B-2054N" is a driver name
 shared by several relabelled printers; most speak TSPL, some ZPL. Please
