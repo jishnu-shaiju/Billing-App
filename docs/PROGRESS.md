@@ -5,12 +5,15 @@ Read this at the start of every session and continue from "Next".
 Old application (read only, never change):
 `/media/jishnu/addon/PROJECT/POS/Repo2/POS/supermarket-billing`
 
-## Stage 1: parity list — waiting for the owner
+## Stage 1: parity list — done, seven lines still open
 
 Done:
 
-- `docs/PARITY.md` written (29 December 2026): every feature of the old
-  application marked keep, drop or ask, with 17 questions at the end.
+- `docs/PARITY.md` written and answered by the owner (29 December 2026).
+  The answers table, the developer's decisions and the open questions are at
+  its end.
+- The owner added dress-shop needs (size, colour, monthly profit, expenses):
+  PARITY.md section 22.
 
 Verified, and how:
 
@@ -21,19 +24,13 @@ Verified, and how:
   feature that is in neither the manual nor the request list could be
   missing from PARITY.md.
 
-Waiting for:
+Still open (none blocks stages 2 and 3): Q2 and Q3 printer models, Q4 Vyapar
+sample and scope, Q7 where updates are hosted, Q8 meaning of the Google
+Drive backup, Q18 size and colour model, Q19 monthly profit and expenses.
 
-- The owner's answers to Q1–Q17 in PARITY.md. Q1–Q4 were blanks in the brief
-  (backup folder, receipt printer, label printer, old data).
-- No feature, skeleton or dependency is built or downloaded before that.
+## Stage 2: skeleton, core rules, schema v1, data layer — in progress
 
-## Next
-
-1. Record the answers in PARITY.md (turn every `ask` into keep or drop).
-2. Stage 2: monorepo skeleton (`packages/core`, `packages/data`,
-   `apps/android`), copy the old `src/shared` rules and tests into
-   `packages/core` without the delivery and counter-link parts, schema v1,
-   async data layer, tests passing.
+See the end of this file for the running state.
 
 ## Decisions made without asking
 

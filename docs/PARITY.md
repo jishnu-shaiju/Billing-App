@@ -1,7 +1,8 @@
 # Parity list: old desktop application → new Android app (phase one)
 
-Status: **draft, waiting for the owner's answers.** No feature is built until
-the `ask` lines are answered.
+Status: **answered by the owner on 29 December 2026**, except the lines still
+marked `ask`, which are listed under "Still open" at the end. None of the
+open lines blocks stages 2 and 3.
 
 Source: the old application's user manual (`public/user-manual.html`, dated
 28 December 2026), its request list (`src/main/permissions.ts`, 480 requests),
@@ -17,8 +18,11 @@ Changes that apply to every kept line and are not repeated below:
 
 - Keyboard shortcuts become buttons. There are no function keys and no
   Ctrl/Alt keys on a phone.
-- "Print / PDF" on A4 paper depends on Q9; receipts and slips print on the
-  Bluetooth thermal printer.
+- "Print / PDF" on A4 paper becomes a PDF handed to Android's print and
+  share (answer Q9); receipts and slips print on the Bluetooth thermal
+  printer.
+- "Send on WhatsApp" becomes a general Share button that hands the text or
+  PDF to any app (answer Q5).
 - "Save a file on this computer" becomes "make the file and open Android's
   share sheet".
 - "Counter name" on bills, receipts and the activity log becomes the name of
@@ -37,12 +41,12 @@ Changes that apply to every kept line and are not repeated below:
 - keep — Lock screen by button and after idle time; unlock continues where the person was. New: unlock with PIN or fingerprint.
 - keep — Switch user on the lock screen with a PIN; the open bill continues under the new name.
 - keep — Sign out (closes an unfinished bill after asking).
-- ask (Q15) — Recovery when the Admin password is forgotten (old: a start-up switch on the computer).
+- keep — Recovery when the Admin password is forgotten: a recovery code shown once at set-up, to be written down (replaces the start-up switch).
 - keep — English and Malayalam on every screen. New: changes at once, no restart.
 - keep — Dark or light screen; text size Normal / Large / Larger.
 - keep — Reminders at the top: close the day, backup, "day open since …".
 - keep — Activity log of who did what, with filters (time, user, kind, important only, search) and CSV export; refused actions are logged too.
-- ask (Q17) — User manual inside the app (Help).
+- keep — User manual inside the app (Help), English and Malayalam, written at the end of phase one.
 
 ## 2. Dashboard
 
@@ -56,7 +60,7 @@ Changes that apply to every kept line and are not repeated below:
 ## 3. Sales: making a bill
 
 - keep — Scan with the phone camera (zoom, torch, sharpened copy, beep and buzz).
-- ask (Q12) — Scan with a Bluetooth barcode scanner (keyboard type).
+- drop — Scan with a Bluetooth barcode scanner (camera only).
 - keep — Scan the same item again adds one; quantity stepper and typed quantity.
 - keep — Add items by search: name, short name, Malayalam name, code.
 - keep — Loose items (Kg, Gram, Litre, ml): weight box with g/kg and quick weights.
@@ -85,7 +89,7 @@ Changes that apply to every kept line and are not repeated below:
 - keep — Last bill strip: reprint the bill just finished.
 - keep — Sale is refused with a clear message: no price, not fully paid walk-in, approval pending, out of stock.
 - keep — Settings that change billing: round off, sell when stock is short, default GST.
-- ask (Q13) — Bill number format. Old: prefix + financial year + one series (INV-2627-00001). New: one series per phone with a short device prefix.
+- keep — Bill numbers `INV-A-2627-00001`: prefix, device letter, financial year, number; one series per phone, starting again each financial year; the Admin can change the prefix and the device letter.
 - drop — Customer screen on a second monitor or on a phone/tablet browser.
 - drop — "Loyalty number on the phone" (customer types their number on the customer screen).
 - drop — Price checker page for shoppers.
@@ -96,7 +100,7 @@ Changes that apply to every kept line and are not repeated below:
 
 - keep — Cash with amount received, change, quick amounts (Exact, ₹100, ₹500…).
 - keep — UPI with the shop's own QR for the exact amount, shown on the phone; the cashier checks and presses Paid.
-- ask (Q6) — Razorpay UPI QR that confirms the payment by itself (needs internet), with chime and spoken amount.
+- drop — Razorpay UPI QR that confirms the payment by itself, with chime and spoken amount (needs internet; left to the developer, see Decisions).
 - keep — Card, Cheque.
 - keep — Split payment across Cash, UPI, Card, Cheque.
 - keep — Credit (pay later): needs a customer; credit limit; overdue stop rule; advance used by itself.
@@ -105,7 +109,7 @@ Changes that apply to every kept line and are not repeated below:
 - keep — Bill discount with the approval limit.
 - keep — Loyalty points: earn, use, Max; points history.
 - keep — Gift voucher: scan or type, check, use; balance stays on the voucher.
-- ask (Q11) — Open the cash drawer after a cash sale (through the receipt printer).
+- keep — Open the cash drawer after a cash sale and on a cash refund, through the receipt printer. Switched off until the shop has a drawer.
 
 ## 5. Receipts
 
@@ -115,7 +119,7 @@ Changes that apply to every kept line and are not repeated below:
 - keep — Test print and receipt preview in Settings.
 - keep — A print that fails is queued and the sale is still saved (new).
 - keep — PDF invoice of a bill, handed to the share sheet.
-- ask (Q5) — Send the bill or credit note on WhatsApp.
+- keep — Share the bill or credit note (text or PDF) through the share sheet.
 - drop — Windows printer driver printing.
 
 ## 6. Exchange and refund
@@ -139,9 +143,9 @@ Changes that apply to every kept line and are not repeated below:
 - keep — Expenses and monthly expense limits by reason.
 - keep — Cash movement report.
 - keep — The register day belongs to the phone (device) that opened it.
-- ask (Q11) — Open drawer without a sale, logged.
-- ask (Q5) — Send the Z report to the owner on WhatsApp.
-- ask (Q6) — "UPI payments not on a bill" tab (Razorpay only).
+- keep — Open drawer without a sale, logged (shown only when the drawer setting is on).
+- keep — Share the Z report through the share sheet.
+- drop — "UPI payments not on a bill" tab (Razorpay only).
 
 ## 8. Transactions
 
@@ -178,12 +182,12 @@ Changes that apply to every kept line and are not repeated below:
 - keep — Tiles: who owes, over the limit, birthdays this week, not seen in 60 days.
 - keep — Bulk: set credit limit, merge duplicates; customers who owe cannot be deleted.
 - keep — Balance is the sum of ledger rows, never an overwritten number (new rule).
-- ask (Q5) — WhatsApp reminder (Gentle / Firm / Final, English or Malayalam), birthday wishes, receipt on WhatsApp; UPI QR for the exact due amount.
-- ask (Q9) — Printed statement, dues list, loyalty cards.
+- keep — Dues reminder text (Gentle / Firm / Final, English or Malayalam), birthday wishes and payment receipt through the share sheet; UPI QR for the exact due amount.
+- keep — Statement, dues list and loyalty cards as PDF.
 
 ## 11. Products and categories
 
-- keep — Add and edit: name, Malayalam name, short name, category, unit, purchase price, MRP, selling price incl. GST (not above MRP), GST, HSN, barcode, low-stock level, shelf, supplier; profit shown.
+- keep — Add and edit: name, Malayalam name, short name, code, category, unit, purchase price, MRP, selling price incl. GST (not above MRP), GST, HSN, barcode, low-stock level, shelf, supplier; profit shown.
 - keep — "New code" barcode for loose items.
 - keep — Change one price in the list; price % for many; bulk update.
 - keep — Find by text or scan; an unknown barcode offers to add the product.
@@ -201,7 +205,8 @@ Changes that apply to every kept line and are not repeated below:
 ## 12. Labels
 
 - keep — Barcode stickers and shelf labels on the Bluetooth label printer; choose lines (name, Malayalam name, MRP, price, barcode number), size, direction and offset; test label.
-- ask (Q3) — Label printer model and label size (decides the driver).
+- keep — Default label size 50 × 25 mm.
+- ask (Q3) — Label printer make and model (decides the command language of the driver).
 - drop — Label printing through a Windows printer driver and its preview window.
 
 ## 13. Stock
@@ -216,8 +221,8 @@ Changes that apply to every kept line and are not repeated below:
 - keep — Festival seasons.
 - keep — Expiry: batches from purchases, shelf expiry check, expiry warnings, expiry report.
 - keep — Low or out list; below-zero warning.
-- ask (Q5) — Send the supplier order on WhatsApp (Copy order stays).
-- ask (Q9) — Blank count sheet on paper.
+- keep — Share or copy the supplier order.
+- keep — Blank count sheet as PDF.
 
 ## 14. Purchases and suppliers
 
@@ -227,7 +232,7 @@ Changes that apply to every kept line and are not repeated below:
 - keep — New supplier and new product from the purchase screen.
 - keep — Unfinished purchase is kept; hold and resume; history; delete a purchase (Manager, not when it has a return).
 - keep — Photograph the supplier's bill and keep it with the purchase.
-- ask (Q10) — Read a supplier's bill by itself (photo, PDF, Excel, CSV or pasted text) and the memory of each supplier's product names.
+- drop — Read a supplier's bill by itself (photo, PDF, Excel, CSV or pasted text) and the memory of each supplier's product names. Not for now.
 - keep — Suppliers: add, edit, GSTIN, payment terms, opening balance, merge, bulk update.
 - keep — Pay a supplier with reference; delete a payment; statement; balances as a sum of ledger rows.
 - keep — Tiles: owed, overdue, due this week; price changes; supplier score; supplier's products; draft order.
@@ -241,7 +246,7 @@ Changes that apply to every kept line and are not repeated below:
 - keep — Expiring offers warning.
 - keep — Gift vouchers: issue many, paid by, valid till, void, print; money counted in the register.
 - keep — Offers message as text to copy or share.
-- ask (Q9) — Shelf tags (90 × 55 mm) and A4 posters.
+- keep — Shelf tags (90 × 55 mm) and A4 posters as PDF.
 
 ## 16. Employees
 
@@ -256,9 +261,10 @@ Changes that apply to every kept line and are not repeated below:
 - keep — Scorecard; staff alerts and their review.
 - drop — Delivery and packing targets (they count delivery orders).
 - drop — "One phone for one person", clock-in from a person's own phone, last-seen time of a person's phone.
-- ask (Q14) — "My attendance", "My month", "My pay", ask for leave or a correction, and the manager's answers, on the shared phone.
-- ask (Q5) — Roster and payslip on WhatsApp.
-- ask (Q9) — Printed roster, month register, payslip.
+- drop — Ask for leave or a correction from the phone, and the manager's answers to such requests.
+- drop — "My attendance", "My month", "My pay" pages for the signed-in person (the manager enters and sees everything; see Decisions).
+- keep — Share the roster and payslip.
+- keep — Roster, month register and payslip as PDF.
 
 ## 17. Reports and accountant files
 
@@ -275,9 +281,9 @@ Changes that apply to every kept line and are not repeated below:
 - keep — GST filing pack (one Excel workbook).
 - keep — Tally export (ledgers and vouchers, ledger names remembered).
 - keep — Month-end pack (zip).
-- ask (Q16) — Saved reports written to a folder on a schedule.
-- ask (Q16) — "AI export" file with ready questions for an AI tool.
-- ask (Q9) — Print / PDF of a report.
+- keep — Saved reports written on a schedule into a folder beside the backups.
+- keep — "AI export" file with ready questions for an AI tool.
+- keep — PDF of a report.
 
 ## 18. Settings
 
@@ -295,8 +301,8 @@ Changes that apply to every kept line and are not repeated below:
 - keep — Export or load a settings file.
 - keep — Find a setting.
 - keep — Clear the trial data (backup first); reset to a new application (backup handed out first). Both ask for the password and a typed word.
-- ask (Q5) — Owner's WhatsApp number with Test.
-- ask (Q6) — Razorpay keys.
+- drop — Owner's WhatsApp number with Test (the share sheet lets the person choose who gets it).
+- drop — Razorpay keys.
 - drop — Counters and phones (other counters, phone app joining, phone app update file).
 - drop — Customer screen and price checker set-up.
 - drop — Serial scale ports and test.
@@ -311,8 +317,9 @@ Changes that apply to every kept line and are not repeated below:
 - keep — "Send backup" to the Android share sheet (replaces "Copy off this computer").
 - keep — Home-screen reminder when no backup has left the phone for some days.
 - keep — Restore from a file on a new phone, checked before it replaces data; undo last restore.
-- ask (Q1) — Where the automatic backups are kept, and who chooses the backup password.
-- ask (Q8) — Automatic copy to a second folder, and Google Drive / OneDrive / Dropbox folders.
+- keep — Automatic backups are kept in internal storage, `Documents/ShopBackups`. The Admin sets the backup password once at set-up; it is needed to restore.
+- ask (Q8) — Google Drive backup: by "Send backup" to the Drive app, or uploaded by the app itself.
+- drop — Automatic copy to a second folder; OneDrive and Dropbox folders.
 
 ## 20. Links, network, updates
 
@@ -320,93 +327,108 @@ Changes that apply to every kept line and are not repeated below:
 - drop — Phone companion link, pairing QR, connection bar, change address.
 - drop — Phone app update handed out by the main computer.
 - drop — Web server for customer screen and price checker.
-- ask (Q7) — Update check over the internet at start (old desktop behaviour).
+- keep — New versions installed by hand from an APK file; the app shows its version.
+- ask (Q7) — Update check over the internet when the phone is online.
 
 ## 21. Existing data
 
-- ask (Q4) — Bring the old `pos.sqlite` into the new app, or start empty.
+- drop — Importer for the old `pos.sqlite` (the shop does not use the old application).
+- ask (Q4) — Importer for the shop's Vyapar data, with a report of what could not be carried over.
+
+## 22. Added by the owner on 29 December 2026 (dress stock, accounts)
+
+- keep — Dress name, photo, code: covered by the product name, photo and code/barcode (section 11).
+- ask (Q18) — Size and colour on a product.
+- keep — Purchase price and selling price (section 11).
+- keep — Stock goes down by itself when sold; low stock alert (sections 3 and 13).
+- keep — Daily expenses: cash out with a reason, expense limits (section 7).
+- ask (Q19) — Expenses not paid from the drawer (paid by UPI or from the bank).
+- keep — Supplier details (section 14).
+- keep — Customer credit (കടം): khata, dues, reminders (section 10).
+- ask (Q19) — Monthly profit: one figure for the month.
+- keep — Excel and PDF reports (section 17).
 
 ---
 
-## Questions
+## Answers (29 December 2026)
 
-Four of these were left as blanks in the brief (Q1–Q4). The rest come from
-the old application.
+| Q | Answer | Result |
+| --- | --- | --- |
+| 1 | Internal storage, `Documents/ShopBackups`; also a Google Drive backup | Folder fixed. Drive: see Q8 below |
+| 2 | 80 mm | Receipt layout for 80 mm. Make and model still needed for the phone checklist |
+| 3 | 50 × 25 mm | Size fixed. Make and model still open |
+| 4 | The shop uses Vyapar; import from Vyapar | Old `pos.sqlite` importer dropped. Vyapar importer: still open |
+| 5 | (b) general Share button | No WhatsApp-specific code |
+| 6 | "Do your implementation" | Decided: Razorpay dropped in phase one |
+| 7 | "I need both" | Manual APK kept. Online check: still open |
+| 8 | "Yes" | Unclear with Q1: still open |
+| 9 | (a) PDF to Android print and share | |
+| 10 | Not included now | Dropped |
+| 11 | No drawer now, planned | Built behind a setting, off by default |
+| 12 | Camera only | |
+| 13 | As proposed | `INV-A-2627-00001` |
+| 14 | "Ask for leave" not needed now | Self-service dropped |
+| 15 | Yes | Recovery code at set-up |
+| 16 | Keep | Both kept |
+| 17 | Yes | Manual at the end of phase one |
 
-**Q1. Backups.** Which folder should hold the automatic daily backups: a
-folder on the phone's shared storage (for example `Documents/ShopBackups`),
-or a memory card? And the backup password: set once by the Admin at set-up
-and needed to restore on a new phone, is that right? (If it is forgotten, the
-backups cannot be opened by anyone.)
+## Decisions made by the developer
 
-**Q2. Receipt printer.** Make, model and paper width (58 or 80 mm).
+- **Razorpay (Q6)** is dropped. It needs the internet, and phase one has no
+  network code. The plain shop QR with a "Paid" button is the UPI flow.
+- **Backup password (Q1)** follows the proposal, which was not contradicted:
+  the Admin sets it once at set-up. Without it no one can open a backup.
+- **"My attendance / My pay" (Q14)** is dropped together with "ask for
+  leave". Say so if staff should still see their own figures.
+- **Cash drawer (Q11)** code is built now (it is one printer command) and
+  stays switched off in Settings.
 
-**Q3. Label printer.** Make, model and label size.
+## Still open
 
-**Q4. Existing data.** Write an importer for the old `pos.sqlite` (with a
-report of what could not be carried over), or does the shop start empty?
+None of these blocks stage 2 (skeleton, rules, schema) or stage 3 (sign-in,
+products, billing, receipt, backup).
 
-**Q5. WhatsApp.** The old app opens WhatsApp with the text already typed
-(bill, credit note, dues reminder, birthday wishes, payment receipt, Z report
-to the owner, supplier order, roster, payslip); a person presses Send.
-Opening WhatsApp needs no internet, sending does. Choose one:
-(a) keep all of them as "open WhatsApp with the text", (b) keep only a
-general Share button, (c) drop.
+**Q3. Label printer make and model.** Needed before the label driver is
+written (stage 5): it decides between TSPL, ZPL, CPCL and ESC/POS.
 
-**Q6. Razorpay.** Automatic UPI payment confirmation needs the internet. The
-plain shop QR with a "Paid" button is kept either way. Drop Razorpay (with
-its "UPI payments not on a bill" tab and spoken amount), or keep it as an
-option that works only while the phone is online? Keeping it means the phone
-stores the Razorpay key.
+**Q2. Receipt printer make and model.** Not needed to build (80 mm ESC/POS
+is assumed), but needed for the phone checklist, and to know whether it is
+Bluetooth Classic or Bluetooth LE.
 
-**Q7. Updates.** The app will not check the internet for updates. New
-versions are installed by hand from an APK file. Is that acceptable for phase
-one?
+**Q4. Vyapar import.** Two things are needed:
+1. What to bring over: (a) items with stock and prices, customers and
+   suppliers with what they owe or are owed, or (b) also every past bill and
+   purchase.
+2. A sample from the shop's Vyapar: a backup file (`.vyb`) or the Excel
+   exports of items and parties. The importer cannot be written without
+   seeing the real format. The file holds shop data: put it outside the
+   repository.
 
-**Q8. Cloud folders.** The old backup can copy itself into a Google Drive or
-OneDrive folder. On the phone, "Send backup" can already hand the file to the
-Drive app. Is that enough, or do you want a second automatic folder too (for
-example a memory card)?
+**Q7. Online update check.** The app can ask a web address for the newest
+version number when the phone happens to be online, and offer the download.
+That needs somewhere to host the APK and a small version file. Where would
+that be (a GitHub releases page, as the old application uses, or another
+place)? Until this is answered only the manual APK install is built.
 
-**Q9. A4 sheets.** Many old screens print on A4: customer statement, dues
-list, loyalty cards, payslip, roster, month register, debit note, gift
-voucher, shelf tags and posters, count sheet, reports. Choose one:
-(a) make each as a PDF and hand it to Android's print and share,
-(b) thermal printer only, short versions where it makes sense (statement,
-debit note, voucher, payslip) and drop the rest, (c) tell me sheet by sheet.
+**Q8. Google Drive backup.** Two possible meanings:
+- (a) "Send backup" opens the share sheet and the owner picks Google Drive.
+  One tap by a person, no Google sign-in inside the app, no network code.
+  This is what the brief describes.
+- (b) The app uploads every daily backup to Drive by itself. That needs a
+  Google sign-in inside the app, a Google Cloud project and network code,
+  which the brief rules out for phase one.
+Recommended: (a) now, with the home-screen reminder; (b) with phase two.
 
-**Q10. Reading a supplier's bill.** The old app reads a photo with a text
-reader built into the application (English and Malayalam). On a phone it
-would add roughly 25–40 MB to the app, take a long time on a mid-range phone
-and has not been tried there. Choose one: (a) drop it, keep the bill photo
-and typing, (b) keep only the file kinds that need no photo reading (Excel,
-CSV, pasted text), (c) keep it all and accept the size and a test on your
-phone.
+**Q18. Size and colour.** Recommended: each size-and-colour of a dress is
+its own product line with its own stock, barcode and low-stock alert, and
+the lines of one dress share a style code and photo. The product form gets
+"Size" and "Colour" boxes and an "Add sizes and colours" step that makes the
+lines in one go (S, M, L × Red, Blue). The bill, receipt and reports show
+"Kurti · M · Red". Stock by size and colour is then exact. Is that right?
+And is this for the same shop as the supermarket, or a separate dress shop?
 
-**Q11. Cash drawer.** Is a cash drawer connected to the receipt printer? If
-yes, "open drawer" after cash sales, on refunds and "no sale" are kept.
-
-**Q12. Barcode scanner.** Camera only, or also a Bluetooth scanner paired
-with the phone?
-
-**Q13. Bill numbers.** Each phone gets its own series with a short prefix.
-Proposed: `INV-A-2627-00001` (prefix, device letter, financial year, number;
-16 characters, the most GST allows). The Admin could change `INV` and the
-device letter. Is this format right, and should numbers start again each
-financial year as before?
-
-**Q14. Staff self-service.** With one shared phone, should a signed-in
-person still see their own attendance, month and pay, and ask for leave or a
-correction that a manager answers? Or is everything entered by the manager?
-
-**Q15. Forgotten Admin password.** A phone has no start-up switch. Proposed:
-at set-up the app shows a recovery code once, to be written down and kept
-away from the phone; it resets the Admin password. Acceptable?
-
-**Q16. Scheduled reports and AI export.** Keep the scheduled writing of saved
-reports to a folder? Keep the "AI export" file (shop figures in one file with
-ready questions to paste into an AI tool; the file is made offline, using it
-is not)?
-
-**Q17. Help.** Should the new app carry a manual of its own (English and
-Malayalam), written at the end of phase one?
+**Q19. Monthly profit and expenses.** Proposed figure for a month:
+sales (without GST) − purchase cost of the goods sold − wastage − expenses.
+The old application records an expense only as cash taken from the drawer.
+Should an expense paid by UPI or from the bank also be entered (so it counts
+in the profit but not in the drawer)?
