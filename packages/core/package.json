@@ -1,0 +1,20 @@
+{
+  "name": "@shop/core",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.0"
+  },
+  "exports": {
+    "./*": "./src/*.ts",
+    "./i18n": "./src/i18n/index.ts"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "shop-pos",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "^5.2.2",
+    "vitest": "^2.1.9"
+  }
+}

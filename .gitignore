@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.gradle/
+*.apk
+*.aab
+*.keystore
+*.jks
+keystore.properties
+local.properties
+.env
+.env.*
+*.sqlite
+*.sqlite-*
+*.posbackup
+.DS_Store
