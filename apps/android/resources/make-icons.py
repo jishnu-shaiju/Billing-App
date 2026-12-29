@@ -51,6 +51,14 @@ with tempfile.TemporaryDirectory() as folder:
         pictures['round'].resize((size, size), Image.LANCZOS).save(os.path.join(target, 'ic_launcher_round.png'))
         side = size * 108 // 48
         pictures['foreground'].resize((side, side), Image.LANCZOS).save(os.path.join(target, 'ic_launcher_foreground.png'))
+    # The splash screen: the logo in the middle of the app's teal, the same size Android draws it on its own splash (288dp).
+    SPLASH = {'drawable': (480, 320, 1), 'drawable-port-mdpi': (320, 480, 1), 'drawable-port-hdpi': (480, 800, 1.5), 'drawable-port-xhdpi': (720, 1280, 2), 'drawable-port-xxhdpi': (960, 1600, 3), 'drawable-port-xxxhdpi': (1280, 1920, 4),
+              'drawable-land-mdpi': (480, 320, 1), 'drawable-land-hdpi': (800, 480, 1.5), 'drawable-land-xhdpi': (1280, 720, 2), 'drawable-land-xxhdpi': (1600, 960, 3), 'drawable-land-xxxhdpi': (1920, 1280, 4)}
+    for name, (width, height, density) in SPLASH.items():
+        side = int(288 * density)
+        splash = Image.new('RGBA', (width, height), TEAL)
+        splash.alpha_composite(pictures['foreground'].resize((side, side), Image.LANCZOS), ((width - side) // 2, (height - side) // 2))
+        splash.convert('RGB').save(os.path.join(RES, name, 'splash.png'))
     pictures['square'].resize((512, 512), Image.LANCZOS).save(os.path.join(os.path.dirname(__file__), 'logo.png'))
     with open(os.path.join(os.path.dirname(__file__), 'logo.svg'), 'w') as out:
         out.write(svg('square'))
