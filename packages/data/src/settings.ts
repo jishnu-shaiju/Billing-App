@@ -46,6 +46,8 @@ export interface ShopSettings {
   receiptComingOffers: boolean
   receiptPrinter: string
   labelPrinter: string
+  /** Where new versions are looked for when the phone is online: a GitHub repository as owner/name. Empty: never look. */
+  updateRepository: string
 }
 
 export const DEFAULT_SETTINGS: ShopSettings = {
@@ -87,6 +89,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   receiptComingOffers: false,
   receiptPrinter: '',
   labelPrinter: '',
+  updateRepository: '',
 }
 
 export type SettingKey = keyof ShopSettings

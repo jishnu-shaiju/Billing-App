@@ -206,7 +206,7 @@ Changes that apply to every kept line and are not repeated below:
 
 - keep — Barcode stickers and shelf labels on the Bluetooth label printer; choose lines (name, Malayalam name, MRP, price, barcode number), size, direction and offset; test label.
 - keep — Default label size 50 × 25 mm.
-- ask (Q3) — Label printer: Hirobot, driver name "4BARCODE 4B-2054N". Its command language (TSPL or ZPL) is not confirmed; the printer's self-test page is needed.
+- ask (Q3) — Label printer: Hirobot 2054N (driver name "4BARCODE 4B-2054N"). Not confirmed: whether this unit has Bluetooth at all (shop listings found for the 2054N say USB only), and its command language (TSPL or ZPL).
 - drop — Label printing through a Windows printer driver and its preview window.
 
 ## 13. Stock
@@ -328,7 +328,7 @@ Changes that apply to every kept line and are not repeated below:
 - drop — Phone app update handed out by the main computer.
 - drop — Web server for customer screen and price checker.
 - keep — New versions installed by hand from an APK file; the app shows its version.
-- keep — Update check when the phone happens to be online: reads the newest version from a GitHub releases page and offers the download. The app works the same with no internet.
+- keep — Update check when the phone happens to be online: reads the newest version from a GitHub releases page and offers the download. The repository is a setting (owner/name); left empty, the app never looks. The app works the same with no internet.
 
 ## 21. Existing data
 
@@ -336,7 +336,7 @@ Changes that apply to every kept line and are not repeated below:
 - keep — Importer for the shop's Vyapar backup: shop name, categories, products with stock, parties with what they owe; a report of what was changed and what was left behind.
 - keep — "Import from Vyapar" is offered in the first set-up of the app, with the report shown at the end.
 - drop — Past sales from Vyapar (they stay in Vyapar).
-- ask (Q4) — Whether expenses and product photos from Vyapar are also brought over.
+- keep — Expenses and product photos from Vyapar are brought over too, once the expenses screen (stage 4) and product photos (stage 5) exist.
 
 ## 22. Added by the owner on 29 December 2026 (dress stock, accounts)
 
@@ -399,20 +399,17 @@ Changes that apply to every kept line and are not repeated below:
 
 ## Still open
 
-**Q4. Vyapar: expenses and photos.** Answered on 29 December 2026: past
-sales stay in Vyapar; none of the parties is a supplier; the four
-transactions of the unknown kind stay behind and are named in the report;
-the import is offered in the first set-up. Not answered yet: should the 28
-expenses and the 30 product photos be brought over once those screens exist?
-
-**Q3. Label printer command language.** "4BARCODE 4B-2054N" is a driver name
-shared by several relabelled printers; most speak TSPL, some ZPL. Please
-print the printer's self-test page (switch off, hold the feed button, switch
-on, release after it starts printing) and send a photo of it. Needed before
-stage 5.
-
-**Q7. GitHub repository for releases.** Its name is needed when the update
-check is built (stage 5). It must be public.
+**Q3. Label printer: Bluetooth and command language.** The Amazon page given
+(amzn.in/d/03gbPHwA, product B0G8XX2MNY) could not be read from here (the
+site answered 503). Other shop listings for the Hirobot 2054N say the
+interface is USB only; a manual for a "4B-2054N" variant describes USB and
+Bluetooth. Two things are needed before stage 5:
+1. Does this printer pair with a phone over Bluetooth? (Does it show up in
+   the phone's Bluetooth settings, or does the box say Bluetooth?) If it is
+   USB only, labels need a USB OTG cable from the phone and a USB driver in
+   place of the Bluetooth one, or another printer.
+2. A photo of its self-test page (switch off, hold the feed button, switch
+   on, release when it starts printing), which names the command language.
 
 **Downloads.** A yes is still needed for the Capacitor plugins and the first
 Android build (asked on 29 December 2026).

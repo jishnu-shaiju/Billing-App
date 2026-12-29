@@ -40,9 +40,13 @@ Fourth round (29 December 2026): the Vyapar import must be offered in the
 first set-up of the app; past sales stay in Vyapar; no party is a supplier;
 the four transactions of the unknown kind stay behind.
 
-Still open: Q4 whether to bring Vyapar's expenses and photos,
-Q3 the label printer's command language (self-test page), Q7 the name of the
-GitHub repository, and a yes for the Android downloads.
+Fifth round (29 December 2026): bring Vyapar's expenses and photos too
+(when those screens exist); the update repository is a setting
+(`updateRepository`, empty means never look); label printer link given but
+the page could not be read.
+
+Still open: Q3 whether the label printer has Bluetooth and which command
+language it speaks, and a yes for the Android downloads.
 
 ## Stage 2: skeleton, core rules, schema v1, data layer — in progress
 
