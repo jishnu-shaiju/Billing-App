@@ -45,8 +45,10 @@ Fifth round (29 December 2026): bring Vyapar's expenses and photos too
 (`updateRepository`, empty means never look); label printer link given but
 the page could not be read.
 
-Still open: Q3 whether the label printer has Bluetooth and which command
-language it speaks, and a yes for the Android downloads.
+Sixth round (29 December 2026): downloads approved; the label printer is
+Bluetooth (owner's word; its command language is still not confirmed).
+
+Still open: Q3 the label printer's command language (self-test page).
 
 ## Stage 2: skeleton, core rules, schema v1, data layer — in progress
 
@@ -91,8 +93,25 @@ Done:
   - `import/vyapar.ts`: import of a Vyapar backup into an empty shop, in one
     transaction, with a report. Written against Vyapar database format 112.
 
+- `apps/android`: React + Vite + Capacitor 6 app, Android project in
+  `apps/android/android` (Kotlin 1.9.22, minSdk 26, Android backup off).
+  `ShopSqlitePlugin.kt` is the app's own SQLite plugin (io.requery
+  sqlite-android 3.45, one connection, one thread, statements run as
+  given). `src/platform/shopSqlite.ts` puts it behind `SqlDriver`. First
+  screens, in English and Malayalam: starting, first set-up (owner login,
+  recovery code shown once), sign-in, a placeholder home.
+- `packages/data/src/splitSql.ts`: cuts a script into statements (the phone
+  runs one statement at a time); tested against the whole schema.
+
 Verified, and how:
 
+- A debug APK builds: `npm run apk` in `apps/android` with `JAVA_HOME`,
+  `ANDROID_HOME`, `GRADLE_USER_HOME` and `ANDROID_USER_HOME` pointing into
+  `/media/jishnu/addon/android-tools` (10.3 MB,
+  `apps/android/android/app/build/outputs/apk/debug/app-debug.apk`).
+  **It has not been installed or run on a phone.** The Kotlin plugin
+  compiles but has never executed. The first build downloaded 375 MB into
+  the Gradle cache; npm packages added about 100 MB.
 - Vyapar import: `tests/vyapar.test.ts` uses a made-up file. A trial run on
   the shop's real backup (`VYAPAR_FILE=… npm run speed -- vyapar-file`, into
   a throw-away database) brought 666 products (536 with stock, 2,798 units),
@@ -116,8 +135,7 @@ Verified, and how:
 
 Not verified / not done yet:
 
-- Nothing has run on Android. The Capacitor SQLite adapter is not written
-  (its package is not in the npm cache; needs a download and a yes).
+- Nothing has run on a phone yet (see the APK note above).
 - Old tests set aside until the code they test is ported: `invoiceValidation`
   (goes into the data layer with bill saving), `theme` (reads the old style
   sheet), the loyalty card sheet (needs the Code 128 drawing from the old
@@ -152,8 +170,9 @@ Next:
    new ids are text, so the core types need `string` ids as the billing
    rules are wired in.
 3. Add the bill and customer queries to the speed script.
-4. With a yes for the downloads: `apps/android` (React, Vite, Capacitor) and
-   the Capacitor SQLite adapter.
+4. Give the owner the first phone checklist for the debug APK (install,
+   set-up, recovery code, sign-in, language switch, close and reopen), and
+   fix what it shows.
 5. Commit, then stage 3. The first set-up screen must offer: language, the
    first Admin (show the recovery code once), shop details, the size and
    colour switch, "Import from Vyapar" (pick the `.vyb`, show the report),
@@ -197,6 +216,13 @@ Next:
 - On the phone the importer will need the `.vyb` unzipped (fflate) and the
   `.vyp` opened through the Capacitor SQLite driver; that part waits for the
   Android shell.
+- SQLite on the phone: the app's own small plugin, not
+  @capacitor-community/sqlite. That plugin rewrites statements (strips
+  `--`, splits on `;\n`, special-cases DELETE and RETURNING), which is a
+  risk for money data. The bundled SQLite is the same on every Android
+  version.
+- App id `com.shopbilling.app`, app name "Shop Billing": provisional, the
+  owner has not chosen a name.
 - A PIN gets a quick hash (bcrypt cost 4) so that unlocking and switching
   user are instant; with only 10,000 to 1,000,000 possible PINs a slow hash
   would not protect it anyway. What protects it is the five-tries lock, and

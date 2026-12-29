@@ -40,3 +40,4 @@ export function shopContext(opened: OpenedDatabase, now: () => Date = () => new 
   return { db: opened.db, device: opened.device, now }
 }
 export * from './users'
+export { splitSql } from './splitSql'

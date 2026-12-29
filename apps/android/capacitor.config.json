@@ -1,0 +1,8 @@
+{
+  "appId": "com.shopbilling.app",
+  "appName": "Shop Billing",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}

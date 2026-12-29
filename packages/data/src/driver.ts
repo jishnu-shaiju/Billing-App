@@ -41,6 +41,10 @@ export interface RawConnection {
   all(sql: string, params: readonly SqlValue[]): Promise<unknown[]>
   exec(sql: string): Promise<void>
   close(): Promise<void>
+  /** For platforms that must start and end a transaction through their own calls (Android). Without them BEGIN, COMMIT and ROLLBACK are sent as statements. */
+  begin?(): Promise<void>
+  commit?(): Promise<void>
+  rollback?(): Promise<void>
 }
 
 /**
@@ -75,13 +79,13 @@ export function serialized(raw: RawConnection): SqlDriver {
     exec: (sql) => enqueue(() => raw.exec(sql)),
     transaction: <T>(fn: (tx: SqlDriver) => Promise<T>) =>
       enqueue(async () => {
-        await raw.exec('BEGIN IMMEDIATE')
+        await (raw.begin ? raw.begin() : raw.exec('BEGIN IMMEDIATE'))
         try {
           const value = await fn(direct)
-          await raw.exec('COMMIT')
+          await (raw.commit ? raw.commit() : raw.exec('COMMIT'))
           return value
         } catch (error) {
-          await raw.exec('ROLLBACK')
+          await (raw.rollback ? raw.rollback() : raw.exec('ROLLBACK'))
           throw error
         }
       }),

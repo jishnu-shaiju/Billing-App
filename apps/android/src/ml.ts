@@ -1,0 +1,26 @@
+/* Malayalam for phrases that are new in this app. Phrases that came with the old rules are in @shop/core/i18n. */
+export const APP_ML: Record<string, string> = {
+  'Shop Billing': 'ഷോപ്പ് ബില്ലിംഗ്',
+  'Starting…': 'തുടങ്ങുന്നു…',
+  'The app could not open its data.': 'ആപ്പിന് ഡാറ്റ തുറക്കാൻ കഴിഞ്ഞില്ല.',
+  'Try again': 'വീണ്ടും ശ്രമിക്കുക',
+  'Set up this phone': 'ഈ ഫോൺ സജ്ജമാക്കുക',
+  'Make the owner’s login. It can do everything in the app.': 'ഉടമയുടെ ലോഗിൻ ഉണ്ടാക്കുക. ആപ്പിലെ എല്ലാ കാര്യങ്ങളും ഇതുകൊണ്ട് ചെയ്യാം.',
+  'Your name': 'നിങ്ങളുടെ പേര്',
+  Username: 'യൂസർനെയിം',
+  Password: 'പാസ്‌വേഡ്',
+  'Type the password again': 'പാസ്‌വേഡ് വീണ്ടും ടൈപ്പ് ചെയ്യുക',
+  'At least 8 characters, with a letter and a number.': 'കുറഞ്ഞത് 8 അക്ഷരങ്ങൾ, ഒരു അക്ഷരവും ഒരു അക്കവും വേണം.',
+  'The two passwords are not the same.': 'രണ്ട് പാസ്‌വേഡുകളും ഒരുപോലെയല്ല.',
+  Continue: 'തുടരുക',
+  'Write this code down': 'ഈ കോഡ് എഴുതി വയ്ക്കുക',
+  'If you forget the owner’s password, this code is the only way to set a new one. It is shown only now. Keep it away from the phone.':
+    'ഉടമയുടെ പാസ്‌വേഡ് മറന്നാൽ പുതിയത് വയ്ക്കാൻ ഈ കോഡ് മാത്രമാണ് വഴി. ഇത് ഇപ്പോൾ മാത്രമേ കാണിക്കൂ. ഫോണിൽ നിന്ന് മാറ്റി സൂക്ഷിക്കുക.',
+  'I have written it down': 'ഞാൻ എഴുതി വച്ചു',
+  'Sign in': 'സൈൻ ഇൻ',
+  'Signed in as {name}': '{name} ആയി സൈൻ ഇൻ ചെയ്തു',
+  'Sign out': 'സൈൻ ഔട്ട്',
+  Products: 'ഉൽപ്പന്നങ്ങൾ',
+  'This is the first build of the app. Billing, products and backup come next.': 'ഇത് ആപ്പിന്റെ ആദ്യ ബിൽഡ് ആണ്. ബില്ലിംഗ്, ഉൽപ്പന്നങ്ങൾ, ബാക്കപ്പ് എന്നിവ അടുത്തതായി വരും.',
+  'Please wait…': 'കാത്തിരിക്കുക…',
+}
