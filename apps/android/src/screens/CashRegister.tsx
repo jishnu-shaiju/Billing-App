@@ -166,6 +166,7 @@ function Figures({ summary, showDrawer }: { summary: CashDaySummary; showDrawer:
           <Line label={`+ ${t('Cash in')}`} value={money(s.cashIn)} />
           <Line label={`− ${t('Cash out')}`} value={money(otherOut)} />
           <Line label={`− ${t('Expenses from the drawer')}`} value={money(s.expensesCash)} />
+          {s.voucherSalesCash > 0 && <Line label={`+ ${t('Gift vouchers sold (cash)')}`} value={money(s.voucherSalesCash)} />}
           <Line label={`− ${t('Paid to suppliers')}`} value={money(s.supplierPaymentsCash)} />
           <Line label={`− ${t('Cash handed back')}`} value={money(s.cashRefunds)} />
           <Line label={`− ${t('Moved to the safe')}`} value={money(s.safeDrops)} />

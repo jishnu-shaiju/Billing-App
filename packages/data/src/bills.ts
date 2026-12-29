@@ -1,4 +1,4 @@
-import { calculateBill, isValidQuantity, roundQty, settleSplitPayment, PAYMENT_METHODS, type PaymentMethod } from '@shop/core/billing'
+import { isValidQuantity, roundQty, settleSplitPayment, PAYMENT_METHODS, type PaymentMethod } from '@shop/core/billing'
 import { discountNeedsApproval, grossOfLines } from '@shop/core/discountApproval'
 import { logActivity } from './activity'
 import { nextBillNumber } from './billNumbers'
@@ -7,6 +7,10 @@ import { creditStopReason } from './customerCredit'
 import { addLedgerRow, customerBalance } from './customers'
 import type { SqlValue } from './driver'
 import { applyExchangeCredit, billHasReturns, createExchangeReturn, finishExchange, type RefundMethod, type SalesReturnLineInput } from './returns'
+import { customerPoints, postBillPoints, reverseBillPoints } from './offers/loyalty'
+import { workOutSale } from './offers/math'
+import { saleRules } from './offers/store'
+import { findVoucher, putBackVouchers, spendVoucher, voucherProblem } from './offers/vouchers'
 import { getSettings } from './settings'
 import { addStockMovement } from './stock'
 import { fromMilli, fromPaise, toMilli, toPaise } from './units'
@@ -17,7 +21,9 @@ import { fromMilli, fromPaise, toMilli, toPaise } from './units'
  * bill number and the activity log. Either all of it is written or none.
  *
  * Every amount is worked out here from the product records and the rules in
- * @shop/core/billing; totals sent by a screen are never trusted.
+ * @shop/core/billing; totals sent by a screen are never trusted. Offers are
+ * applied here too, from the offers that are switched on (workOutSale), so
+ * every bill gets them and nobody can invent one.
  */
 
 export const GST_RATES = [0, 3, 5, 12, 18, 28]
@@ -55,6 +61,10 @@ export interface BillInput {
   startedAt?: string | null
   /** A Manager or Admin who approved a discount, a price or credit over the limit on the spot (from Users.approve). */
   approvedById?: string | null
+  /** Loyalty points the customer uses on this bill (whole points). */
+  redeemPoints?: number
+  /** A gift voucher that pays part or all of the bill: its code and the rupees to take from it (at most what the bill still needs). */
+  voucher?: { code: string; amount: number } | null
   /** Items of an earlier bill handed back against this one: their value pays for this bill first. What is left over goes back by refundMethod. */
   exchange?: { invoiceId: string; lines: SalesReturnLineInput[]; reason?: string | null; refundMethod?: RefundMethod; reference?: string | null }
 }
@@ -76,6 +86,17 @@ export interface BillLine {
   taxable: number
   tax: number
   total: number
+  /** The offer this line got (its name as it was then) and what it took off; part of `discount`. */
+  offerName: string | null
+  offerDiscount: number
+}
+
+/** Points on a bill: used (and their worth in rupees), earned, and the customer's points now. */
+export interface BillPoints {
+  redeemed: number
+  discount: number
+  earned: number
+  balance: number
 }
 
 export interface BillPayment {
@@ -112,6 +133,10 @@ export interface Bill extends BillSummary {
   notes: string | null
   lines: BillLine[]
   payments: BillPayment[]
+  /** The "spend and save" offer the bill got; part of `discount`. */
+  billOffer: { name: string; discount: number } | null
+  /** Null when no points were used or earned. */
+  loyalty: BillPoints | null
 }
 
 const pad = (n: number, width = 2) => String(n).padStart(width, '0')
@@ -136,7 +161,7 @@ export async function openCashSessionId(ctx: Ctx): Promise<string | null> {
 }
 
 interface ProductRow {
-  id: string; name: string; name_ml: string | null; unit: string; hsn: string | null; selling_price_paise: number; mrp_paise: number | null; purchase_price_paise: number; gst_rate: number; track_stock: number; active: number; stock: number | null
+  id: string; name: string; name_ml: string | null; category_id: string; unit: string; hsn: string | null; selling_price_paise: number; mrp_paise: number | null; purchase_price_paise: number; gst_rate: number; track_stock: number; active: number; stock: number | null
 }
 
 const rupees = (paise: number) => `₹${fromPaise(paise).toFixed(2)}`
@@ -167,7 +192,7 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
         continue
       }
       const product = await tx.db.get<ProductRow>(
-        `SELECT p.id, p.name, p.name_ml, p.unit, p.hsn, p.selling_price_paise, p.mrp_paise, p.purchase_price_paise, p.gst_rate, p.track_stock, p.active, s.total AS stock
+        `SELECT p.id, p.name, p.name_ml, p.category_id, p.unit, p.hsn, p.selling_price_paise, p.mrp_paise, p.purchase_price_paise, p.gst_rate, p.track_stock, p.active, s.total AS stock
          FROM products p LEFT JOIN stock_levels s ON s.product_id = p.id WHERE p.id = ? AND p.deleted_at IS NULL`,
         [line.productId],
       )
@@ -207,13 +232,46 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
       throw new ShopError("A discount above {percent}% needs a Manager's approval.", { percent: settings.discountApprovalPercent })
     }
 
-    const bill = calculateBill(lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, gstSlab: l.gstRate })), billDiscount, { roundOff: settings.roundOff })
+    // The customer, if one is named: offers for members and loyalty points need to know.
+    const customerId = input.customerId || null
+    let customer: { id: string; name: string; phone: string | null; credit_limit_paise: number } | undefined
+    if (customerId) {
+      customer = await tx.db.get('SELECT id, name, phone, credit_limit_paise FROM customers WHERE id = ? AND deleted_at IS NULL', [customerId])
+      if (!customer) throw new ShopError('This customer no longer exists.')
+    }
+
+    // Offers and points, worked out from the offers that are switched on. A screen cannot send an offer.
+    const now = tx.now()
+    const rules = await saleRules(tx)
+    const redeemPoints = Number(input.redeemPoints ?? 0)
+    if (!Number.isInteger(redeemPoints) || redeemPoints < 0) throw new ShopError('Points to use must be a whole number.')
+    const math = workOutSale({
+      lines: lines.map((l) => ({ productId: l.product?.id ?? null, categoryId: l.product?.category_id ?? null, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, gstRate: l.gstRate })),
+      billDiscount, at: now, member: !!customer, pointsAvailable: customer && redeemPoints > 0 ? await customerPoints(tx, customer.id) : 0, redeemPoints,
+    }, rules)
+    if (math.problem) throw new ShopError(math.problem.template, math.problem.vars)
+    const bill = math.bill
     const totalPaise = toPaise(bill.total)
 
     // An exchange: the credit note is written first, in this same transaction, and pays for the new bill before any money does.
     const exchanged = input.exchange ? await createExchangeReturn(tx, actor, { invoiceId: input.exchange.invoiceId, lines: input.exchange.lines, reason: input.exchange.reason, approvedById: input.approvedById }) : null
     const exchangePaise = exchanged ? toPaise(applyExchangeCredit(bill.total, exchanged.credit).applied) : 0
-    const payablePaise = totalPaise - exchangePaise
+
+    // A gift voucher pays next, at most what is left after the exchange. It is money paid ahead, so the bill's GST does not change.
+    let voucherPaise = 0
+    let voucherCode: string | null = null
+    if (input.voucher) {
+      const asked = toPaise(Number(input.voucher.amount))
+      if (!Number.isFinite(asked) || asked <= 0) throw new ShopError('Enter the amount to take from the voucher.')
+      const voucher = await findVoucher(tx, input.voucher.code)
+      if (!voucher) throw new ShopError('No gift voucher has this code.')
+      const stopped = voucherProblem(voucher)
+      if (stopped) throw stopped
+      voucherPaise = Math.min(asked, totalPaise - exchangePaise)
+      if (voucherPaise > toPaise(voucher.balance)) throw new ShopError('Voucher {code} has only {balance} left.', { code: voucher.code, balance: rupees(toPaise(voucher.balance)) })
+      voucherCode = voucher.code
+    }
+    const payablePaise = totalPaise - exchangePaise - voucherPaise
     const payable = fromPaise(payablePaise)
 
     // Payment.
@@ -235,17 +293,13 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
       changePaise = receivedPaise - paid
       if (paid > 0) kept = [{ method, amountPaise: paid }]
     }
+    const moneyPaise = kept.reduce((sum, p) => sum + p.amountPaise, 0)
+    if (voucherPaise > 0) kept.push({ method: 'voucher', amountPaise: voucherPaise })
     if (exchangePaise > 0) kept.push({ method: 'exchange', amountPaise: exchangePaise })
     const receivedPaise = kept.reduce((sum, p) => sum + p.amountPaise, 0)
     const duePaise = Math.max(totalPaise - receivedPaise, 0)
 
     // Money left unpaid must be charged to a customer.
-    const customerId = input.customerId || null
-    let customer: { id: string; name: string; phone: string | null; credit_limit_paise: number } | undefined
-    if (customerId) {
-      customer = await tx.db.get('SELECT id, name, phone, credit_limit_paise FROM customers WHERE id = ? AND deleted_at IS NULL', [customerId])
-      if (!customer) throw new ShopError('This customer no longer exists.')
-    }
     if (duePaise > 0) {
       if (!customer) throw new ShopError('A sale without a customer must be paid in full. Choose a customer to leave an amount unpaid.')
       const after = toPaise(await customerBalance(tx, customer.id)) + duePaise
@@ -256,14 +310,16 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
       if (!senior && (await creditStopReason(tx, customer.id))) throw new ShopError('{name} has an old bill that is long overdue. A Manager must approve more credit.', { name: customer.name })
     }
 
-    const now = tx.now()
     const sessionId = await openCashSessionId(tx)
     const number = await nextBillNumber(tx, 'invoice', settings.invoicePrefix, now)
     const status: BillStatus = duePaise === 0 ? 'paid' : receivedPaise > 0 ? 'partial' : 'unpaid'
-    const storedMethod = method === 'credit' || (method !== 'split' && receivedPaise === 0 && duePaise > 0) ? 'credit' : method
+    // A bill the voucher paid alone is a voucher bill, whatever button was pressed.
+    const storedMethod = method === 'credit' || (method !== 'split' && receivedPaise === 0 && duePaise > 0) ? 'credit' : voucherPaise > 0 && moneyPaise === 0 && duePaise === 0 ? 'voucher' : method
     const invoiceId = await insertRow(tx, 'invoices', {
       number, bill_date: localStamp(now), customer_id: customerId, status, payment_method: storedMethod,
       total_paise: totalPaise, tax_paise: toPaise(bill.tax), discount_paise: toPaise(bill.discount), round_off_paise: toPaise(bill.roundOff), received_paise: receivedPaise, credit_paise: duePaise,
+      loyalty_redeemed: math.loyaltyRedeemed, loyalty_discount_paise: toPaise(math.loyaltyDiscount), loyalty_earned: math.loyaltyEarned,
+      bill_offer_id: math.billOffer?.offerId ?? null, bill_offer_name: math.billOffer?.name ?? null, bill_offer_discount_paise: toPaise(math.billOffer?.discount ?? 0),
       notes: text(input.notes), user_id: actor.id, user_name: actor.name, cash_session_id: sessionId, started_at: text(input.startedAt),
     })
 
@@ -271,20 +327,23 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i]
       const result = bill.lines[i]
+      // Never more than the line's whole discount (a typed-in discount and an offer together cannot go past the line's worth).
+      const offer = math.lineOffers[i] ? { ...math.lineOffers[i]!, discount: Math.min(math.lineOffers[i]!.discount, result.discount) } : null
       const id = await insertRow(tx, 'invoice_items', {
         invoice_id: invoiceId, line_no: i + 1, product_id: line.product?.id ?? null, name: line.name, unit: line.unit, hsn: line.hsn, qty_m: toMilli(result.quantity), unit_price_paise: toPaise(result.unitPrice),
         mrp_paise: line.mrp === null ? null : toPaise(line.mrp), cost_paise: line.cost === null ? null : toPaise(line.cost), discount_paise: toPaise(result.discount), gst_rate: line.gstRate,
         taxable_paise: toPaise(result.taxable), tax_paise: toPaise(result.tax), total_paise: toPaise(result.total),
+        offer_id: offer?.offerId ?? null, offer_name: offer?.name ?? null, offer_discount_paise: toPaise(offer?.discount ?? 0), offer_units_m: toMilli(offer?.units ?? 0),
       })
       if (line.product && line.product.track_stock === 1) {
         await addStockMovement(tx, actor, { productId: line.product.id, quantity: -result.quantity, kind: 'sale', refTable: 'invoices', refId: invoiceId, unitCost: line.cost })
       }
-      savedLines.push({ id, lineNo: i + 1, productId: line.product?.id ?? null, name: line.name, nameMl: line.product?.name_ml ?? null, unit: line.unit, hsn: line.hsn, quantity: result.quantity, unitPrice: result.unitPrice, mrp: line.mrp, discount: result.discount, gstRate: line.gstRate, taxable: result.taxable, tax: result.tax, total: result.total })
+      savedLines.push({ id, lineNo: i + 1, productId: line.product?.id ?? null, name: line.name, nameMl: line.product?.name_ml ?? null, unit: line.unit, hsn: line.hsn, quantity: result.quantity, unitPrice: result.unitPrice, mrp: line.mrp, discount: result.discount, gstRate: line.gstRate, taxable: result.taxable, tax: result.tax, total: result.total, offerName: offer?.name ?? null, offerDiscount: offer?.discount ?? 0 })
     }
 
     const at = now.toISOString()
     const reference = text(input.reference)
-    const referenceOf = (paidBy: string) => (paidBy === 'cash' ? null : paidBy === 'exchange' ? exchanged?.number ?? null : reference)
+    const referenceOf = (paidBy: string) => (paidBy === 'cash' ? null : paidBy === 'exchange' ? exchanged?.number ?? null : paidBy === 'voucher' ? voucherCode : reference)
     for (const payment of kept) {
       await insertRow(tx, 'invoice_payments', { invoice_id: invoiceId, method: payment.method, amount_paise: payment.amountPaise, reference: referenceOf(payment.method), cash_session_id: sessionId, at })
     }
@@ -293,10 +352,18 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
     if (duePaise > 0 && customer) {
       await addLedgerRow(tx, actor, { customerId: customer.id, amount: fromPaise(duePaise), kind: 'credit_sale', invoiceId, cashSessionId: sessionId })
     }
+    // The voucher's balance is read again and the money taken in this same transaction, so it cannot be spent twice.
+    if (voucherPaise > 0 && voucherCode) await spendVoucher(tx, actor, { code: voucherCode, amount: fromPaise(voucherPaise), invoiceId })
+    await postBillPoints(tx, actor, { invoiceId, customerId, redeemed: math.loyaltyRedeemed, earned: math.loyaltyEarned })
+    const loyalty: BillPoints | null = customer && (math.loyaltyRedeemed > 0 || math.loyaltyEarned > 0)
+      ? { redeemed: math.loyaltyRedeemed, discount: math.loyaltyDiscount, earned: math.loyaltyEarned, balance: await customerPoints(tx, customer.id) }
+      : null
 
-    const special = toPaise(bill.discount) > 0 || lines.some((l) => l.product && toPaise(l.unitPrice) !== l.product.selling_price_paise) || lines.some((l) => !l.product)
+    // Offers are the shop's own rule, so a bill with only offers on it is an ordinary bill; a typed-in discount is not.
+    const special = toPaise(math.typedDiscount) > 0 || lines.some((l) => l.product && toPaise(l.unitPrice) !== l.product.selling_price_paise) || lines.some((l) => !l.product)
     await logActivity(tx, actor, 'bill:save', {
       id: invoiceId, number, total: bill.total, discount: bill.discount, customerId, method: storedMethod, credit: fromPaise(duePaise), approvedById: input.approvedById ?? null,
+      ...(math.offerSavings > 0 ? { offers: math.offerSavings } : {}), ...(loyalty ? { pointsUsed: loyalty.redeemed, pointsEarned: loyalty.earned } : {}), ...(voucherCode ? { voucher: voucherCode, voucherPaid: fromPaise(voucherPaise) } : {}),
       ...(special ? { lines: lines.map((l) => ({ name: l.name, quantity: l.quantity, unitPrice: l.unitPrice, listPrice: l.product ? fromPaise(l.product.selling_price_paise) : null, discount: l.discount })) } : {}),
     }, special)
 
@@ -304,6 +371,7 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
       id: invoiceId, number, billDate: localStamp(now), customerId, customerName: customer?.name ?? null, customerPhone: customer?.phone ?? null, status, paymentMethod: storedMethod,
       total: bill.total, received: fromPaise(receivedPaise), credit: fromPaise(duePaise), userName: actor.name, tax: bill.tax, discount: bill.discount, roundOff: bill.roundOff, change: fromPaise(changePaise),
       notes: text(input.notes), lines: savedLines, payments: kept.map((p) => ({ method: p.method, amount: fromPaise(p.amountPaise), reference: referenceOf(p.method), at })),
+      billOffer: math.billOffer ? { name: math.billOffer.name, discount: math.billOffer.discount } : null, loyalty,
     }
   })
 }
@@ -336,8 +404,11 @@ export async function cancelBill(ctx: Ctx, actor: Actor, invoiceId: string, reas
     if (bill.customerId && toPaise(bill.credit) > 0) {
       await addLedgerRow(tx, actor, { customerId: bill.customerId, amount: -bill.credit, kind: 'cancel', invoiceId, note: reason })
     }
+    // Money taken from gift vouchers goes back onto them; points used come back and points earned are taken back.
+    const voucherBack = await putBackVouchers(tx, actor, invoiceId)
+    const pointsChange = await reverseBillPoints(tx, actor, invoiceId, reason.trim())
     await updateRow(tx, 'invoices', invoiceId, { status: 'cancelled', notes: [bill.notes, `Cancelled: ${reason.trim()}`].filter(Boolean).join('\n') })
-    await logActivity(tx, actor, 'bill:cancel', { id: invoiceId, number: bill.number, total: bill.total, reason: reason.trim(), approvedById: approvedById ?? null }, true)
+    await logActivity(tx, actor, 'bill:cancel', { id: invoiceId, number: bill.number, total: bill.total, reason: reason.trim(), approvedById: approvedById ?? null, ...(voucherBack > 0 ? { voucherBack } : {}), ...(pointsChange !== 0 ? { pointsChange } : {}) }, true)
   })
 }
 
@@ -352,14 +423,15 @@ const toSummary = (r: SummaryRow): BillSummary => ({
 })
 
 export async function getBill(ctx: Ctx, id: string): Promise<Bill | null> {
-  const row = await ctx.db.get<SummaryRow & { customer_phone: string | null; tax_paise: number; discount_paise: number; round_off_paise: number; notes: string | null }>(
-    `SELECT i.id, i.number, i.bill_date, i.customer_id, c.name AS customer_name, c.phone AS customer_phone, i.status, i.payment_method, i.total_paise, i.received_paise, i.credit_paise, i.user_name, i.tax_paise, i.discount_paise, i.round_off_paise, i.notes
+  const row = await ctx.db.get<SummaryRow & { customer_phone: string | null; tax_paise: number; discount_paise: number; round_off_paise: number; notes: string | null; loyalty_redeemed: number; loyalty_discount_paise: number; loyalty_earned: number; bill_offer_name: string | null; bill_offer_discount_paise: number }>(
+    `SELECT i.id, i.number, i.bill_date, i.customer_id, c.name AS customer_name, c.phone AS customer_phone, i.status, i.payment_method, i.total_paise, i.received_paise, i.credit_paise, i.user_name, i.tax_paise, i.discount_paise, i.round_off_paise, i.notes,
+            i.loyalty_redeemed, i.loyalty_discount_paise, i.loyalty_earned, i.bill_offer_name, i.bill_offer_discount_paise
      FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id WHERE i.id = ? AND i.deleted_at IS NULL`,
     [id],
   )
   if (!row) return null
-  const lines = await ctx.db.all<{ id: string; line_no: number; product_id: string | null; name: string; name_ml: string | null; unit: string | null; hsn: string | null; qty_m: number; unit_price_paise: number; mrp_paise: number | null; discount_paise: number; gst_rate: number; taxable_paise: number; tax_paise: number; total_paise: number }>(
-    'SELECT l.id, l.line_no, l.product_id, l.name, p.name_ml, l.unit, l.hsn, l.qty_m, l.unit_price_paise, l.mrp_paise, l.discount_paise, l.gst_rate, l.taxable_paise, l.tax_paise, l.total_paise FROM invoice_items l LEFT JOIN products p ON p.id = l.product_id WHERE l.invoice_id = ? AND l.deleted_at IS NULL ORDER BY l.line_no',
+  const lines = await ctx.db.all<{ id: string; line_no: number; product_id: string | null; name: string; name_ml: string | null; unit: string | null; hsn: string | null; qty_m: number; unit_price_paise: number; mrp_paise: number | null; discount_paise: number; gst_rate: number; taxable_paise: number; tax_paise: number; total_paise: number; offer_name: string | null; offer_discount_paise: number }>(
+    'SELECT l.id, l.line_no, l.product_id, l.name, p.name_ml, l.unit, l.hsn, l.qty_m, l.unit_price_paise, l.mrp_paise, l.discount_paise, l.gst_rate, l.taxable_paise, l.tax_paise, l.total_paise, l.offer_name, l.offer_discount_paise FROM invoice_items l LEFT JOIN products p ON p.id = l.product_id WHERE l.invoice_id = ? AND l.deleted_at IS NULL ORDER BY l.line_no',
     [id],
   )
   // A cancelled bill has a minus row for every payment; show the payments as they were made.
@@ -369,8 +441,12 @@ export async function getBill(ctx: Ctx, id: string): Promise<Bill | null> {
   )
   return {
     ...toSummary(row), customerPhone: row.customer_phone, tax: fromPaise(row.tax_paise), discount: fromPaise(row.discount_paise), roundOff: fromPaise(row.round_off_paise), change: 0, notes: row.notes,
-    lines: lines.map((l) => ({ id: l.id, lineNo: l.line_no, productId: l.product_id, name: l.name, nameMl: l.name_ml, unit: l.unit, hsn: l.hsn, quantity: fromMilli(l.qty_m), unitPrice: fromPaise(l.unit_price_paise), mrp: l.mrp_paise === null ? null : fromPaise(l.mrp_paise), discount: fromPaise(l.discount_paise), gstRate: l.gst_rate, taxable: fromPaise(l.taxable_paise), tax: fromPaise(l.tax_paise), total: fromPaise(l.total_paise) })),
+    lines: lines.map((l) => ({ id: l.id, lineNo: l.line_no, productId: l.product_id, name: l.name, nameMl: l.name_ml, unit: l.unit, hsn: l.hsn, quantity: fromMilli(l.qty_m), unitPrice: fromPaise(l.unit_price_paise), mrp: l.mrp_paise === null ? null : fromPaise(l.mrp_paise), discount: fromPaise(l.discount_paise), gstRate: l.gst_rate, taxable: fromPaise(l.taxable_paise), tax: fromPaise(l.tax_paise), total: fromPaise(l.total_paise), offerName: l.offer_name, offerDiscount: fromPaise(l.offer_discount_paise) })),
     payments: payments.map((p) => ({ method: p.method, amount: fromPaise(p.amount_paise), reference: p.reference, at: p.at })),
+    billOffer: row.bill_offer_name && row.bill_offer_discount_paise > 0 ? { name: row.bill_offer_name, discount: fromPaise(row.bill_offer_discount_paise) } : null,
+    loyalty: row.customer_id && (row.loyalty_redeemed > 0 || row.loyalty_earned > 0)
+      ? { redeemed: row.loyalty_redeemed, discount: fromPaise(row.loyalty_discount_paise), earned: row.loyalty_earned, balance: await customerPoints(ctx, row.customer_id) }
+      : null,
   }
 }
 

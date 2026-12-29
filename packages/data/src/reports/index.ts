@@ -259,3 +259,6 @@ export const REPORT_GROUPS: Array<{ id: ReportGroup; title: string }> = [
 export const REPORTS: ReportDefinition[] = [...ACCOUNT_REPORTS, ...SALES_REPORTS, ...SUPPLIER_REPORTS]
 export { profitOf, monthsOf, type ProfitFigures } from './accounts'
 export * from './packs'
+import { B2B_REPORT } from './packs'
+// Added here, after everything above exists, because packs.ts itself reads this file.
+REPORTS.splice(REPORTS.findIndex((report) => report.id === 'gst-hsn') + 1, 0, B2B_REPORT)

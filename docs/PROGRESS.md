@@ -211,6 +211,12 @@ settings.
 | Customer dues follow-up | 22 | 5 | No loyalty cards |
 | Employees, attendance, roster, leave, advances, salary | 31 | 3 | No photo or papers; reduced scorecard |
 | Reports, monthly profit, CSV / Excel / print | 14 | 2 | See PARITY section 17 for what is left |
+| Offers (8 kinds), gift vouchers, loyalty points | 41 | 5 | No warning when an offer sells below cost; no manual points; no loyalty cards |
+| GST pack, Tally files, month-end pack, AI file, saved reports, compare, chart | 16 | 4 | No filters, no drill into a line |
+| More settings, history, settings file, health check, set-up list, clear trial data, reset, Home tiles, user guide | 20 | 21 | No logo, no free-space line |
+
+Last full run (29 December 2026): core 511, printing 224, data 461, app 79
+tests pass; all four type-checks clean; the debug APK builds (12.7 MB).
 
 ## Decisions made in stages 3 to 5 (say so if any is wrong)
 
@@ -242,6 +248,23 @@ Money, stock and tax:
   themselves; the screen reminds the person to enter the cash out.
 - **Label price** prints without paise when whole; MRP prints only when above
   the selling price.
+
+- **Offers** are worked out when the bill is saved, from the product
+  records; the Bill screen shows the same sums. An automatic offer needs no
+  Manager. Points are earned on the bill total after all discounts; a
+  cancelled bill gives its points back and a return takes back the points
+  earned on what came back.
+- **Gift voucher**: cash taken for a voucher counts in that day's drawer. A
+  voided voucher is not refunded by the app.
+- **IGST**: every bill is CGST + SGST. Nothing sets a bill as inter-state
+  yet, so the GST pack has no IGST.
+- **The GST pack is net of credit notes; the on-phone GST reports are gross.**
+- **Clear the trial data** starts a new data file (the old one is kept on the
+  phone, and a backup is made first). Bill numbers start again at 00001 with
+  the same letter, so a trial bill number can repeat on a real bill.
+- Three settings have a field but nothing reads them yet: void approval
+  amount, scale barcodes on the Bill screen, coming offers (receipt only when
+  switched on).
 
 Technical:
 

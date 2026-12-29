@@ -13,4 +13,6 @@ export const SALE_ML: Record<string, string> = {
   'This bill was paid by an exchange. It cannot be cancelled; take the items back as a return.': 'ഈ ബിൽ മാറ്റിവാങ്ങൽ വഴി അടച്ചതാണ്. റദ്ദാക്കാൻ കഴിയില്ല; സാധനങ്ങൾ റിട്ടേൺ ആയി തിരിച്ചെടുക്കുക.',
   '{name} has an old bill that is long overdue. A Manager must approve more credit.': '{name}-ന്റെ ഒരു പഴയ ബിൽ ഏറെ നാളായി കുടിശ്ശികയാണ്. കൂടുതൽ കടം കൊടുക്കാൻ മാനേജർ അനുവദിക്കണം.',
   'Only a Manager or the owner can write off dues.': 'മാനേജർക്കോ ഉടമയ്ക്കോ മാത്രമേ കടം എഴുതിത്തള്ളാൻ കഴിയൂ.',
+  'Offers and gift vouchers': 'ഓഫറുകളും ഗിഫ്റ്റ് വൗച്ചറുകളും',
+  'Gift vouchers sold (cash)': 'വിറ്റ ഗിഫ്റ്റ് വൗച്ചറുകൾ (പണം)',
 }

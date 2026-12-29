@@ -1,3 +1,4 @@
+import { voucherSalesOfDay } from './offers/vouchers'
 import { cleanCounts, closeReminderDue, countsTotal, type NoteCounts } from '@shop/core/cashRegister'
 import { isSafeDrop } from '@shop/core/voids'
 import { logActivity } from './activity'
@@ -104,6 +105,8 @@ export interface CashDaySummary {
   cashRefunds: number
   /** Suppliers paid in cash from the drawer. */
   supplierPaymentsCash: number
+  /** Cash taken for gift vouchers sold in the day. */
+  voucherSalesCash: number
   cashIn: number
   /** Cash out without what went to the safe; expenses paid from the drawer are inside it. */
   cashOut: number
@@ -372,7 +375,9 @@ async function workOut(ctx: Ctx, session: SessionRow): Promise<CashDaySummary> {
     }
   }
   const supplierCash = await supplierCashPaise(ctx, id)
-  const expected = session.opening_cash_paise + (methodPaise.cash ?? 0) + dueCash - cashRefunds - supplierCash + cashIn - cashOut - safeDrops
+  // Cash taken for gift vouchers sold during the day is in the drawer too.
+  const voucherCash = toPaise((await voucherSalesOfDay(ctx, id)).cash ?? 0)
+  const expected = session.opening_cash_paise + (methodPaise.cash ?? 0) + dueCash + voucherCash - cashRefunds - supplierCash + cashIn - cashOut - safeDrops
   const nonZero = (paise: Record<string, number>) => Object.fromEntries(Object.entries(paise).filter(([, value]) => value !== 0).map(([method, value]) => [method, fromPaise(value)]))
   const counted = session.counted_cash_paise
 
@@ -380,7 +385,7 @@ async function workOut(ctx: Ctx, session: SessionRow): Promise<CashDaySummary> {
     session: toDay(session), from: session.opened_at, to: session.closed_at ?? ctx.now().toISOString(),
     invoiceCount: sales?.bills ?? 0, totalSales: fromPaise(sales?.total ?? 0), salesByMethod: nonZero(methodPaise), creditSales: fromPaise(sales?.credit ?? 0),
     dueCollectedCash: fromPaise(dueCash), collectedByMethod: nonZero(collectedPaise), cancelledCount: cancelled?.bills ?? 0, returnsCount: returned.count, returnsTotal: fromPaise(returned.total),
-    cashRefunds: fromPaise(cashRefunds), supplierPaymentsCash: fromPaise(supplierCash), cashIn: fromPaise(cashIn), cashOut: fromPaise(cashOut), expensesCash: fromPaise(expensesCash), safeDrops: fromPaise(safeDrops),
+    cashRefunds: fromPaise(cashRefunds), supplierPaymentsCash: fromPaise(supplierCash), voucherSalesCash: fromPaise(voucherCash), cashIn: fromPaise(cashIn), cashOut: fromPaise(cashOut), expensesCash: fromPaise(expensesCash), safeDrops: fromPaise(safeDrops),
     movements: movementRows.map(toMovement), expectedCash: fromPaise(expected), countedCash: money(counted), difference: counted === null ? null : fromPaise(counted - expected),
   }
 }

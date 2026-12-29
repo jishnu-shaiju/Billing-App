@@ -1,10 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { calculateBill } from '@shop/core/billing'
+import { DEFAULT_LOYALTY, redeemValue } from '@shop/core/loyalty'
 import { cashSuggestions } from '@shop/core/cashTender'
 import { isValidUpiId, upiPayLink } from '@shop/core/upi'
 import {
-  createCustomer, getProductByCode, getSettings, holdBill, listCustomers, listHeldBills, listProducts, releaseHeldBill, saveBill, ShopError,
-  type Bill, type BillPaymentMethod, type Customer, type HeldBill, type Product, type ShopSettings,
+  createCustomer, customerPoints, findVoucher, getProductByCode, getSettings, holdBill, listCustomers, listHeldBills, listProducts, normalizeVoucherCode, releaseHeldBill, saleRules, saveBill, ShopError, voucherProblem, workOutSale,
+  type Bill, type BillPaymentMethod, type Customer, type HeldBill, type Product, type SaleMath, type SaleRules, type ShopSettings, type Voucher,
 } from '@shop/data'
 import { isSeniorUser } from '../can'
 import { pendingExchange, setPendingExchange, type PendingExchange } from '../flows/exchange'
@@ -19,6 +19,8 @@ export interface CartLine {
   key: string
   productId: string | null
   name: string
+  /** For offers on a whole category. */
+  categoryId?: string | null
   unit: string | null
   /** The price in Products; 0 for a one-off item. */
   listPrice: number
@@ -55,8 +57,22 @@ function savedCart(): Cart {
 let nextKey = 0
 const lineKey = () => `${Date.now()}-${(nextKey += 1)}`
 
+/** Until the shop's offers are read: no offers, no points. */
+const NO_RULES = (roundOff: boolean): SaleRules => ({ offers: [], expiring: [], loyalty: DEFAULT_LOYALTY, roundOff })
+
+/**
+ * The bill as it stands, with offers and points: the same function saveBill
+ * uses with the same offers, so what the screen shows is what is saved.
+ */
+function billOf(cart: Cart, rules: SaleRules, at: Date, discount = cart.discount, points = { available: 0, redeem: 0 }): SaleMath {
+  return workOutSale({
+    lines: cart.lines.map((l) => ({ productId: l.productId, categoryId: l.categoryId ?? null, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, gstRate: l.gstRate })),
+    billDiscount: discount, at, member: !!cart.customerId, pointsAvailable: points.available, redeemPoints: points.redeem,
+  }, rules)
+}
+
 export function lineFromProduct(product: Product, quantity = 1): CartLine {
-  return { key: lineKey(), productId: product.id, name: product.name, unit: product.unit, listPrice: product.sellingPrice, unitPrice: product.sellingPrice, quantity, discount: 0, gstRate: product.gstRate, stock: product.trackStock ? product.stock : null }
+  return { key: lineKey(), productId: product.id, name: product.name, categoryId: product.categoryId, unit: product.unit, listPrice: product.sellingPrice, unitPrice: product.sellingPrice, quantity, discount: 0, gstRate: product.gstRate, stock: product.trackStock ? product.stock : null }
 }
 
 /** The sale screen: find or scan items, choose the customer, take the money. */
@@ -67,11 +83,13 @@ export function Sale({ session, active }: { session: Session; active: boolean })
   const [search, setSearch] = useState('')
   const [results, setResults] = useState<Product[]>([])
   const [note, setNote] = useState<{ text: string; tone: 'ok' | 'bad' } | null>(null)
-  const [scanning, setScanning] = useState(false)
   const [editing, setEditing] = useState<CartLine | null>(null)
   const [sheet, setSheet] = useState<'none' | 'customer' | 'pay' | 'waiting' | 'custom'>('none')
   const [done, setDone] = useState<{ bill: Bill; print: PrintOutcome | 'printing' } | null>(null)
+  const [scanning, setScanning] = useState(false)
   const settings = useLoad(() => getSettings(shop.ctx), [shop, active])
+  // The offers that are switched on, read again whenever the screen comes back (an offer may have been changed meanwhile).
+  const offers = useLoad(() => saleRules(shop.ctx), [shop, active, done])
   const waiting = useLoad(() => listHeldBills<Cart>(shop.ctx, 'parked'), [shop, active])
   const searchBox = useRef<HTMLInputElement>(null)
 
@@ -91,10 +109,10 @@ export function Sale({ session, active }: { session: Session; active: boolean })
     return () => { live = false; clearTimeout(timer) }
   }, [search, shop])
 
-  const totals = useMemo(
-    () => calculateBill(cart.lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, gstSlab: l.gstRate })), cart.discount, { roundOff: settings.value?.roundOff ?? true }),
-    [cart, settings.value],
-  )
+  const roundOff = settings.value?.roundOff ?? true
+  const rules = useMemo(() => offers.value ?? NO_RULES(roundOff), [offers.value, roundOff])
+  const math = useMemo(() => billOf(cart, rules, shop.ctx.now()), [cart, rules, shop])
+  const totals = math.bill
   const items = cart.lines.reduce((sum, l) => sum + (l.unit && /^(kg|g|l|ml|mtr|m)$/i.test(l.unit) ? 1 : l.quantity), 0)
 
   function add(product: Product, quantity = 1) {
@@ -201,7 +219,7 @@ export function Sale({ session, active }: { session: Session; active: boolean })
         <div className="body list">
           {search.trim().length >= 2 && <p className="hint">{t('Nothing found.')}</p>}
           {cart.lines.length === 0 && search.trim().length < 2 && <p className="hint center">{t('Scan a barcode or type a name to start the bill.')}</p>}
-          {cart.lines.map((line) => (
+          {cart.lines.map((line, index) => (
             <div key={line.key} className="line">
               <button type="button" className="line-name" onClick={() => setEditing(line)}>
                 <strong>{line.name}</strong>
@@ -210,20 +228,24 @@ export function Sale({ session, active }: { session: Session; active: boolean })
                   {line.discount > 0 ? ` · ${t('less {amount}', { amount: rupees(line.discount) })}` : ''}
                   {line.stock !== null && line.quantity > line.stock ? ` · ${t('only {qty} in stock', { qty: qty(Math.max(line.stock, 0)) })}` : ''}
                 </small>
+                {math.lineOffers[index] && <small className="paid">{t('Offer: {name}, less {amount}', { name: math.lineOffers[index]!.name, amount: rupees(math.lineOffers[index]!.discount) })}</small>}
+                {math.lineHints[index] && <small className="owes">{t(math.lineHints[index]!.template, math.lineHints[index]!.vars)}</small>}
               </button>
               <div className="stepper">
                 <button type="button" onClick={() => step(line, -1)} aria-label={t('One less of {name}', { name: line.name })}>−</button>
                 <button type="button" className="qty" onClick={() => setEditing(line)} aria-label={t('Quantity of {name}', { name: line.name })}>{qty(line.quantity)}</button>
                 <button type="button" onClick={() => step(line, 1)} aria-label={t('One more of {name}', { name: line.name })}>+</button>
               </div>
-              <span className="amount">{rupees(Math.round(line.quantity * line.unitPrice * 100) / 100 - line.discount)}</span>
+              <span className="amount">{rupees(totals.lines[index]?.total ?? 0)}</span>
             </div>
           ))}
+          {math.billOffer && <p className="paid">{t('Offer: {name}, less {amount}', { name: math.billOffer.name, amount: rupees(math.billOffer.discount) })}</p>}
+          {math.billHint && cart.lines.length > 0 && <p className="hint">{t(math.billHint.template, math.billHint.vars)}</p>}
           <button type="button" className="quiet" onClick={() => setSheet('custom')}>{t('Add an item that is not in Products')}</button>
         </div>
       )}
       <footer className="foot total-bar">
-        <div><small>{t('{count} items', { count: qty(items) })}{totals.discount > 0 ? ` · ${t('less {amount}', { amount: rupees(totals.discount) })}` : ''}</small><strong>{rupees(totals.total, true)}</strong></div>
+        <div><small>{t('{count} items', { count: qty(items) })}{math.saved > 0 ? ` · ${t('Customer saves {amount}', { amount: rupees(math.saved) })}` : ''}</small><strong>{rupees(totals.total, true)}</strong></div>
         <button type="button" disabled={cart.lines.length === 0} onClick={() => void park()}>{t('Wait')}</button>
         <button type="button" className="primary" disabled={cart.lines.length === 0} onClick={() => setSheet('pay')}>{t('Pay')}</button>
       </footer>
@@ -248,7 +270,7 @@ export function Sale({ session, active }: { session: Session; active: boolean })
           </div>
         </Sheet>
       )}
-      {sheet === 'pay' && settings.value && <PaySheet session={session} cart={cart} settings={settings.value} exchange={exchange} onDiscount={(discount) => setCart((now) => ({ ...now, discount }))} onClose={() => setSheet('none')} onChooseCustomer={() => setSheet('customer')} onSaved={(bill) => void finished(bill)} />}
+      {sheet === 'pay' && settings.value && <PaySheet session={session} cart={cart} settings={settings.value} rules={rules} exchange={exchange} onDiscount={(discount) => setCart((now) => ({ ...now, discount }))} onClose={() => setSheet('none')} onChooseCustomer={() => setSheet('customer')} onSaved={(bill) => void finished(bill)} />}
     </div>
   )
 }
@@ -357,8 +379,8 @@ export function CustomerSheet({ session, chosen, onClose, onChoose }: { session:
 
 type PayMethod = 'cash' | 'upi' | 'card' | 'credit' | 'split'
 
-function PaySheet({ session, cart, settings, exchange, onDiscount, onClose, onChooseCustomer, onSaved }: {
-  session: Session; cart: Cart; exchange: PendingExchange | null; settings: ShopSettings; onDiscount: (discount: number) => void; onClose: () => void; onChooseCustomer: () => void; onSaved: (bill: Bill) => void
+function PaySheet({ session, cart, settings, rules, exchange, onDiscount, onClose, onChooseCustomer, onSaved }: {
+  session: Session; cart: Cart; exchange: PendingExchange | null; settings: ShopSettings; rules: SaleRules; onDiscount: (discount: number) => void; onClose: () => void; onChooseCustomer: () => void; onSaved: (bill: Bill) => void
 }) {
   const { t } = useLang()
   const { shop, actor } = session
@@ -372,13 +394,28 @@ function PaySheet({ session, cart, settings, exchange, onDiscount, onClose, onCh
   const [approver, setApprover] = useState({ username: '', password: '' })
   const { busy, error, setError, run } = useAction()
 
-  const bill = useMemo(
-    () => calculateBill(cart.lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, gstSlab: l.gstRate })), toNumber(discount), { roundOff: settings.roundOff }),
-    [cart.lines, discount, settings.roundOff],
+  // Loyalty points: what the customer has, and how many go on this bill.
+  const has = useLoad(async () => (cart.customerId && rules.loyalty.enabled ? customerPoints(shop.ctx, cart.customerId) : 0), [shop, cart.customerId, rules.loyalty.enabled])
+  const [points, setPoints] = useState('')
+  const redeem = Math.max(Math.floor(toNumber(points)) || 0, 0)
+  // A gift voucher: checked first, then it pays before any money does.
+  const [voucherOpen, setVoucherOpen] = useState(false)
+  const [voucherCode, setVoucherCode] = useState('')
+  const [voucher, setVoucher] = useState<Voucher | null>(null)
+  const [voucherAmount, setVoucherAmount] = useState('')
+  const [voucherNote, setVoucherNote] = useState('')
+  const [scanning, setScanning] = useState(false)
+
+  const math = useMemo(
+    () => billOf(cart, rules, shop.ctx.now(), toNumber(discount), { available: has.value ?? 0, redeem }),
+    [cart, rules, shop, discount, has.value, redeem],
   )
-  // Items handed back pay first; what they are worth beyond this bill goes back to the customer.
+  const bill = math.bill
+  // Items handed back pay first, then the voucher; what the items are worth beyond this bill goes back to the customer.
   const credit = exchange?.credit ?? 0
-  const payable = Math.max(Math.round((bill.total - credit) * 100) / 100, 0)
+  const afterExchange = Math.max(Math.round((bill.total - credit) * 100) / 100, 0)
+  const voucherPays = voucher ? Math.min(voucherAmount.trim() === '' ? voucher.balance : Math.max(toNumber(voucherAmount), 0), voucher.balance, afterExchange) : 0
+  const payable = Math.max(Math.round((afterExchange - voucherPays) * 100) / 100, 0)
   const goesBack = Math.max(Math.round((credit - bill.total) * 100) / 100, 0)
   const [refundBy, setRefundBy] = useState<'cash' | 'upi' | 'card'>('cash')
   const receivedAmount = received.trim() === '' ? payable : toNumber(received)
@@ -394,8 +431,26 @@ function PaySheet({ session, cart, settings, exchange, onDiscount, onClose, onCh
     return () => { live = false }
   }, [canShowQr, payable, settings])
 
+  async function checkVoucher(text: string) {
+    setVoucherNote('')
+    setVoucher(null)
+    if (!normalizeVoucherCode(text)) return setVoucherNote(t('A voucher code looks like GV-7KQ2-M9XA.'))
+    try {
+      const found = await findVoucher(shop.ctx, text)
+      if (!found) return setVoucherNote(t('No gift voucher has this code.'))
+      const stopped = voucherProblem(found)
+      if (stopped) return setVoucherNote(t(stopped.template, stopped.vars))
+      setVoucher(found)
+      setVoucherCode(found.code)
+      setVoucherAmount('')
+    } catch (problem) {
+      setVoucherNote(problem instanceof ShopError ? t(problem.template, problem.vars) : String(problem))
+    }
+  }
+
   function save(approvedById?: string) {
     void run(async () => {
+      if (math.problem) throw new ShopError(math.problem.template, math.problem.vars)
       const paymentMethod: BillPaymentMethod = method
       try {
         const saved = await saveBill(shop.ctx, actor, {
@@ -404,6 +459,7 @@ function PaySheet({ session, cart, settings, exchange, onDiscount, onClose, onCh
           amountReceived: method === 'cash' && received.trim() !== '' ? toNumber(received) : undefined,
           payments: method === 'split' ? (['cash', 'upi', 'card'] as const).map((m) => ({ method: m, amount: toNumber(split[m]) })).filter((p) => p.amount > 0) : undefined,
           reference: reference || null, startedAt: cart.startedAt, approvedById: approvedById ?? null,
+          redeemPoints: redeem > 0 ? redeem : undefined, voucher: voucher && voucherPays > 0 ? { code: voucher.code, amount: voucherPays } : undefined,
           exchange: exchange ? { invoiceId: exchange.invoiceId, lines: exchange.lines.map(({ invoiceItemId, quantity }) => ({ invoiceItemId, quantity })), refundMethod: goesBack > 0 ? refundBy : undefined } : undefined,
         })
         onDiscount(0)
@@ -460,7 +516,47 @@ function PaySheet({ session, cart, settings, exchange, onDiscount, onClose, onCh
         </>
       )}
       {(bill.roundOff !== 0 || bill.tax > 0) && <p className="hint center">{bill.tax > 0 ? t('includes GST {amount}', { amount: rupees(bill.tax, true) }) : ''}{bill.roundOff !== 0 ? ` ${t('rounded by {amount}', { amount: rupees(bill.roundOff, true) })}` : ''}</p>}
+      {math.offerSavings > 0 && <p className="paid center">{t('Offers: less {amount}', { amount: rupees(math.offerSavings, true) })}</p>}
+      {math.saved > 0 && <p className="hint center">{t('Customer saves {amount}', { amount: rupees(math.saved, true) })}</p>}
       <NumberInput label={t('Discount on the bill (₹)')} value={discount} onChange={setDiscount} placeholder="0" />
+      {rules.loyalty.enabled && cart.customerId && (
+        <>
+          <div className="pair">
+            <NumberInput label={t('Points to use (has {points})', { points: has.value ?? 0 })} value={points} onChange={setPoints} placeholder="0" step="1" />
+            <button type="button" disabled={math.maxRedeem <= 0} onClick={() => setPoints(String(math.maxRedeem))}>{t('Max')}</button>
+          </div>
+          <p className="hint">
+            {redeem > 0 ? `${t('{points} points = {amount} off.', { points: redeem, amount: rupees(redeemValue(redeem, rules.loyalty), true) })} ` : ''}
+            {rules.loyalty.minRedeem > 0 && redeem === 0 ? `${t('At least {points} points at a time.', { points: rules.loyalty.minRedeem })} ` : ''}
+            {math.loyaltyEarned > 0 ? t('This bill earns {points} points.', { points: math.loyaltyEarned }) : ''}
+          </p>
+        </>
+      )}
+      {math.problem && <p className="warn" role="alert">{t(math.problem.template, math.problem.vars)}</p>}
+      {voucher ? (
+        <div className="tile">
+          <span>{t('Gift voucher {code}', { code: voucher.code })} · {t('{amount} on it', { amount: rupees(voucher.balance, true) })}</span>
+          <NumberInput label={t('Take from the voucher (₹)')} value={voucherAmount} onChange={setVoucherAmount} placeholder={String(Math.min(voucher.balance, afterExchange))} />
+          <small>{t('The voucher pays {amount}. {left} stays on it.', { amount: rupees(voucherPays, true), left: rupees(Math.round((voucher.balance - voucherPays) * 100) / 100, true) })}</small>
+          <button type="button" className="quiet" onClick={() => { setVoucher(null); setVoucherCode(''); setVoucherAmount('') }}>{t('Do not use the voucher')}</button>
+        </div>
+      ) : voucherOpen ? (
+        <form onSubmit={(event) => { event.preventDefault(); void checkVoucher(voucherCode) }}>
+          <label>{t('Gift voucher code')}<input value={voucherCode} onChange={(e) => setVoucherCode(e.target.value)} placeholder="GV-____-____" autoCapitalize="characters" autoCorrect="off" autoFocus /></label>
+          <div className="pair">
+            <button type="button" onClick={() => setScanning(true)}>{t('Scan')}</button>
+            <button type="submit" className="primary">{t('Check the voucher')}</button>
+          </div>
+          {voucherNote && <p className="error" role="alert">{voucherNote}</p>}
+        </form>
+      ) : (
+        <button type="button" className="quiet" onClick={() => setVoucherOpen(true)}>{t('Pay with a gift voucher')}</button>
+      )}
+      {scanning && (
+        <Suspense fallback={null}>
+          <Scanner hint={t('Hold the voucher’s code inside the box')} onClose={() => setScanning(false)} onRead={(code) => { setScanning(false); setVoucherCode(code); void checkVoucher(code); return true }} />
+        </Suspense>
+      )}
       <div className="choice" role="group" aria-label={t('How is it paid?')}>
         {methods.map((m) => <button key={m.id} type="button" className={method === m.id ? 'on' : ''} aria-pressed={method === m.id} onClick={() => { setMethod(m.id); setError('') }}>{m.label}</button>)}
       </div>
@@ -489,7 +585,7 @@ function PaySheet({ session, cart, settings, exchange, onDiscount, onClose, onCh
           : <button type="button" className="alert" onClick={onChooseCustomer}>{t('{amount} is left unpaid. Choose the customer who will owe it.', { amount: rupees(unpaid, true) })}</button>
       )}
       <Problem text={error} />
-      <button className="primary big" type="button" disabled={busy || cart.lines.length === 0} onClick={() => save()}>{busy ? t('Please wait…') : t('Save the bill')}</button>
+      <button className="primary big" type="button" disabled={busy || cart.lines.length === 0 || !!math.problem} onClick={() => save()}>{busy ? t('Please wait…') : t('Save the bill')}</button>
     </Sheet>
   )
 }
@@ -505,6 +601,8 @@ function BillDone({ session, bill, print, onPrintAgain, onNew }: { session: Sess
         <p className="pay-total">{rupees(bill.total, true)}</p>
         {bill.change > 0 && <p className="change">{t('Give back {amount}', { amount: rupees(bill.change, true) })}</p>}
         {bill.credit > 0 && <p className="warn">{t('{amount} goes on {name}’s account.', { amount: rupees(bill.credit, true), name: bill.customerName ?? '' })}</p>}
+        {bill.discount > 0 && <p className="paid">{t('Customer saves {amount}', { amount: rupees(bill.discount, true) })}</p>}
+        {bill.loyalty && <p className="hint">{t('Points: {earned} earned, {used} used. {name} now has {balance}.', { earned: bill.loyalty.earned, used: bill.loyalty.redeemed, name: bill.customerName ?? '', balance: bill.loyalty.balance })}</p>}
         <p role="status" className={print !== 'printing' && print.state === 'failed' ? 'error' : 'hint'}>
           {print === 'printing' ? t('Printing…')
             : print.state === 'printed' ? t('The receipt is printed.')

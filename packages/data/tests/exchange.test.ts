@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cancelBill, createCategory, createCustomer, createProduct, saveCreditRules, createSalesReturn, getBill, getReturn, returnsOfBill, saveBill, saveSettings, shopContext, stockOf, Users, type Actor, type Ctx } from '../src/index'
+import { cancelBill, createCategory, createCustomer, createProduct, customerPoints, issueVouchers, openCashDay, openCashDaySummary, saveCreditRules, createSalesReturn, getBill, getReturn, returnsOfBill, saveBill, saveSettings, shopContext, stockOf, Users, type Actor, type Ctx } from '../src/index'
 import { freshDatabase } from './helpers'
 
 async function shop() {
@@ -91,5 +91,20 @@ describe('the overdue stop rule', () => {
     expect((await saveBill(ctx, cashier, { ...credit, approvedById: admin.id })).credit).toBe(450)
     // Paying in full is never stopped.
     expect((await saveBill(ctx, cashier, { ...credit, paymentMethod: 'cash' })).credit).toBe(0)
+  })
+})
+
+describe('gift voucher cash and points on a return', () => {
+  it('counts cash taken for a voucher in the drawer, and takes back points earned on what is returned', async () => {
+    const s = await shop()
+    await saveSettings(s.ctx, s.admin, { loyaltyEnabled: true, loyaltyEarnPer100: 1 })
+    await openCashDay(s.ctx, s.admin, { openingCash: 1000 })
+    await issueVouchers(s.ctx, s.admin, { amount: 500, count: 1, paidMethod: 'cash' })
+    expect(await openCashDaySummary(s.ctx)).toMatchObject({ voucherSalesCash: 500, expectedCash: 1500 })
+    const latha = await createCustomer(s.ctx, s.admin, { name: 'Latha', phone: '9847012345' })
+    const bill = await saveBill(s.ctx, s.admin, { lines: [{ productId: s.kurti, quantity: 2, unitPrice: 450 }], paymentMethod: 'cash', customerId: latha })
+    expect(await customerPoints(s.ctx, latha)).toBe(9)
+    await createSalesReturn(s.ctx, s.admin, { invoiceId: bill.id, lines: [{ invoiceItemId: bill.lines[0].id, quantity: 1 }], refundMethod: 'cash' })
+    expect(await customerPoints(s.ctx, latha)).toBe(4)
   })
 })

@@ -1,3 +1,4 @@
+import { takeBackPointsForReturn } from './offers/loyalty'
 import { roundQty, roundToRupeePaise } from '@shop/core/billing'
 import { exchangeSplit } from '@shop/core/exchange'
 import { logActivity } from './activity'
@@ -321,6 +322,10 @@ async function writeReturn(tx: Ctx, actor: Actor, input: SalesReturnInput, metho
   const toAccount = duePaise + (method === 'account' ? restPaise : 0)
   if (toAccount > 0 && customerId) await addLedgerRow(tx, actor, { customerId, amount: -fromPaise(toAccount), kind: 'return', invoiceId: invoice.id, reference: number, note: reason, cashSessionId: sessionId })
   if (restPaise > 0 && (method === 'cash' || method === 'upi' || method === 'card')) await payBack(tx, invoice.id, method, restPaise, sessionId)
+
+  // Points earned on what came back are taken off, in proportion to the bill.
+  const soFar = await tx.db.get<{ total: number | null }>('SELECT SUM(total_paise) AS total FROM sales_returns WHERE invoice_id = ? AND deleted_at IS NULL', [invoice.id])
+  await takeBackPointsForReturn(tx, actor, { invoiceId: invoice.id, returnId, returnedTotalSoFar: fromPaise(soFar?.total ?? 0) })
 
   await logActivity(tx, actor, 'return:save', {
     id: returnId, number, invoiceId: invoice.id, bill: invoice.number, total: fromPaise(totalPaise), method, refund: method === 'exchange' ? 0 : fromPaise(restPaise), dueAdjusted: fromPaise(duePaise),
