@@ -3,7 +3,7 @@ import { addVariants, createCategory, getDesign, getSettings, listCategories, li
 import { can } from '../../can'
 import { useLang } from '../../lang'
 import { Thumb } from '../../photo'
-import { Chips, NumberInput, Problem, qty, rupees, Screen, toNumber, useAction, useLoad } from '../../ui'
+import { Chips, Group, NumberInput, Problem, qty, rupees, Screen, toNumber, useAction, useLoad } from '../../ui'
 import type { Session } from '../Main'
 
 /*
@@ -179,47 +179,53 @@ export function VariantForm({ session, design, onClose, onSaved }: { session: Se
         {design && <p className="hint">{design.name} · {design.styleCode}</p>}
         {!design && (
           <>
-            <label>{t('Name of the design')}<input value={form.name} onChange={(e) => set('name', e.target.value)} required placeholder={t('For example: Anarkali Kurti')} /></label>
-            <label>{t('Style code (optional)')}<input value={form.styleCode} onChange={(e) => set('styleCode', e.target.value)} autoCapitalize="characters" autoCorrect="off" placeholder={t('Leave empty: made from the name')} /></label>
-            <Chips label={t('Category')} value={form.categoryId || 'new'} onChange={(v) => set('categoryId', v)} options={[...(loaded.value?.categories ?? []).map((c) => ({ value: c.id, label: c.name })), { value: 'new', label: `+ ${t('New category…')}`, tone: 'add' }]} />
-            {(form.categoryId === 'new' || !form.categoryId) && <label>{t('Name of the new category')}<input value={form.newCategory} onChange={(e) => set('newCategory', e.target.value)} /></label>}
+            <Group title={t('Name and category')}>
+              <label>{t('Name of the design')}<input value={form.name} onChange={(e) => set('name', e.target.value)} required placeholder={t('For example: Anarkali Kurti')} /></label>
+              <label>{t('Style code (optional)')}<input value={form.styleCode} onChange={(e) => set('styleCode', e.target.value)} autoCapitalize="characters" autoCorrect="off" placeholder={t('Leave empty: made from the name')} /></label>
+              <Chips label={t('Category')} value={form.categoryId || 'new'} onChange={(v) => set('categoryId', v)} options={[...(loaded.value?.categories ?? []).map((c) => ({ value: c.id, label: c.name })), { value: 'new', label: `+ ${t('New category…')}`, tone: 'add' }]} />
+              {(form.categoryId === 'new' || !form.categoryId) && <label>{t('Name of the new category')}<input value={form.newCategory} onChange={(e) => set('newCategory', e.target.value)} /></label>}
+            </Group>
           </>
         )}
-        <div className="pair">
-          <NumberInput label={t('Selling price (with GST)')} value={form.sellingPrice} onChange={(v) => set('sellingPrice', v)} />
-          <NumberInput label={t('MRP (optional)')} value={form.mrp} onChange={(v) => set('mrp', v)} />
-        </div>
-        <NumberInput label={t('Purchase price')} value={form.purchasePrice} onChange={(v) => set('purchasePrice', v)} />
-        {!design && <Chips label={t('GST %')} value={form.gstRate} onChange={(v) => set('gstRate', v)} options={[...new Set([0, 3, 5, 12, 18, 28, Number(form.gstRate || 0)])].sort((x, y) => x - y).map((rate) => ({ value: String(rate), label: `${rate}%` }))} />}
-        <Toggles label={t('Sizes')} offered={sortSizes([...COMMON_SIZES, ...(design?.sizes ?? []).filter((s) => s && !COMMON_SIZES.some((c) => same(c, s)))])} chosen={sizes} onChange={setSizes} addLabel={t('Another size')} addButton={t('Add the size')} capitals />
-        <Toggles label={t('Colours')} offered={(design?.colours ?? []).filter(Boolean)} chosen={colours} onChange={setColours} addLabel={t('Type a colour')} addButton={t('Add the colour')} />
-        {picked && (
-          <>
-            <span className="chip-label">{t('Stock in the shop now')}</span>
-            <div className="table-wrap">
-              <table className="size-grid">
-                <thead>
-                  <tr><th scope="col">{t('Colour')} \ {t('Size')}</th>{columns.map((size) => <th key={size} scope="col">{size || '·'}</th>)}</tr>
-                </thead>
-                <tbody>
-                  {rows.map((colour) => (
-                    <tr key={colour}>
-                      <th scope="row">{colour || '·'}</th>
-                      {columns.map((size) => (
-                        <td key={size}>
-                          {exists(size, colour)
-                            ? <span className="none" title={t('Already there')}>✓</span>
-                            : <input type="number" inputMode="decimal" min={0} step="any" placeholder="0" aria-label={[colour, size].filter(Boolean).join(' ') || form.name} value={stock[cellKey(size, colour)] ?? ''} onChange={(e) => setStock({ ...stock, [cellKey(size, colour)]: e.target.value })} onFocus={(e) => e.target.select()} />}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="hint">{t('Each box becomes a product with its own code. ✓ is already there. An empty box means no stock yet.')}</p>
-          </>
-        )}
+        <Group title={t('Prices and tax')}>
+          <div className="pair">
+            <NumberInput label={t('Selling price (with GST)')} value={form.sellingPrice} onChange={(v) => set('sellingPrice', v)} />
+            <NumberInput label={t('MRP (optional)')} value={form.mrp} onChange={(v) => set('mrp', v)} />
+          </div>
+          <NumberInput label={t('Purchase price')} value={form.purchasePrice} onChange={(v) => set('purchasePrice', v)} />
+          {!design && <Chips label={t('GST %')} value={form.gstRate} onChange={(v) => set('gstRate', v)} options={[...new Set([0, 3, 5, 12, 18, 28, Number(form.gstRate || 0)])].sort((x, y) => x - y).map((rate) => ({ value: String(rate), label: `${rate}%` }))} />}
+        </Group>
+        <Group title={t('Sizes and colours')}>
+          <Toggles label={t('Sizes')} offered={sortSizes([...COMMON_SIZES, ...(design?.sizes ?? []).filter((s) => s && !COMMON_SIZES.some((c) => same(c, s)))])} chosen={sizes} onChange={setSizes} addLabel={t('Another size')} addButton={t('Add the size')} capitals />
+          <Toggles label={t('Colours')} offered={(design?.colours ?? []).filter(Boolean)} chosen={colours} onChange={setColours} addLabel={t('Type a colour')} addButton={t('Add the colour')} />
+          {picked && (
+            <>
+              <span className="chip-label">{t('Stock in the shop now')}</span>
+              <div className="table-wrap">
+                <table className="size-grid">
+                  <thead>
+                    <tr><th scope="col">{t('Colour')} \ {t('Size')}</th>{columns.map((size) => <th key={size} scope="col">{size || '·'}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((colour) => (
+                      <tr key={colour}>
+                        <th scope="row">{colour || '·'}</th>
+                        {columns.map((size) => (
+                          <td key={size}>
+                            {exists(size, colour)
+                              ? <span className="none" title={t('Already there')}>✓</span>
+                              : <input type="number" inputMode="decimal" min={0} step="any" placeholder="0" aria-label={[colour, size].filter(Boolean).join(' ') || form.name} value={stock[cellKey(size, colour)] ?? ''} onChange={(e) => setStock({ ...stock, [cellKey(size, colour)]: e.target.value })} onFocus={(e) => e.target.select()} />}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="hint">{t('Each box becomes a product with its own code. ✓ is already there. An empty box means no stock yet.')}</p>
+            </>
+          )}
+        </Group>
         <Problem text={error} />
         <button className="primary" type="submit" disabled={busy}>{busy ? t('Please wait…') : cells.length > 0 ? t('Save {count} sizes and colours', { count: cells.length }) : t('Save')}</button>
       </form>

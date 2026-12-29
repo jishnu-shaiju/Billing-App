@@ -9,7 +9,7 @@ import {
 import { can, isSeniorUser } from '../can'
 import { useLang } from '../lang'
 import { PhotoField } from '../photo'
-import { NumberInput, Problem, qty, rupees, Screen, Sheet, toNumber, useAction, useLoad } from '../ui'
+import { Group, NumberInput, Problem, qty, rupees, Screen, Sheet, toNumber, useAction, useLoad } from '../ui'
 import type { Session } from './Main'
 import { dayText, ReasonSheet, SUPPLIER_METHOD_NAMES, SupplierEdit } from './Suppliers'
 
@@ -187,18 +187,20 @@ function PurchaseEntry({ session, onClose, onSaved }: { session: Session; onClos
         </div>
       )}
     >
-      <div className="with-button">
-        <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} aria-label={t('Supplier')} style={{ flex: 1, minWidth: 0 }}>
-          <option value="">{t('Choose the supplier')}</option>
-          {(suppliers.value ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}{s.balance > 0 ? ` · ${rupees(s.balance)}` : ''}</option>)}
-        </select>
-        <button type="button" onClick={() => setAddingSupplier(true)}>{t('New supplier')}</button>
-      </div>
-      <label>{t("Supplier's bill number")}<input value={billNumber} onChange={(e) => setBillNumber(e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>
-      <div className="pair">
-        <label>{t('Date on the bill')}<input type="date" value={billDate} max={today} onChange={(e) => setBillDate(e.target.value)} /></label>
-        <label>{t('Goods came on')}<input type="date" value={receivedDate} max={today} onChange={(e) => setReceivedDate(e.target.value)} /></label>
-      </div>
+      <Group title={t('Supplier and bill')}>
+        <div className="with-button">
+          <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} aria-label={t('Supplier')} style={{ flex: 1, minWidth: 0 }}>
+            <option value="">{t('Choose the supplier')}</option>
+            {(suppliers.value ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}{s.balance > 0 ? ` · ${rupees(s.balance)}` : ''}</option>)}
+          </select>
+          <button type="button" onClick={() => setAddingSupplier(true)}>{t('New supplier')}</button>
+        </div>
+        <label>{t("Supplier's bill number")}<input value={billNumber} onChange={(e) => setBillNumber(e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>
+        <div className="pair">
+          <label>{t('Date on the bill')}<input type="date" value={billDate} max={today} onChange={(e) => setBillDate(e.target.value)} /></label>
+          <label>{t('Goods came on')}<input type="date" value={receivedDate} max={today} onChange={(e) => setReceivedDate(e.target.value)} /></label>
+        </div>
+      </Group>
 
       <h2>{t('Items')}</h2>
       <form className="find" onSubmit={submitSearch}>
@@ -242,14 +244,15 @@ function PurchaseEntry({ session, onClose, onSaved }: { session: Session; onClos
             <div className="sum-row"><dt>GST</dt><dd>{rupees(sums.tax, true)}</dd></div>
           </dl>
           <NumberInput label={t('Discount on the bill (₹)')} value={discount} onChange={setDiscount} placeholder="0" />
-          <h2>{t('Paid now')}</h2>
-          <div className="choice" role="group" aria-label={t('How is it paid?')}>
-            <button type="button" className={method === 'credit' ? 'on' : ''} aria-pressed={method === 'credit'} onClick={() => setMethod('credit')}>{t('Nothing now')}</button>
-            {SUPPLIER_PAYMENT_METHODS.map((m) => <button key={m} type="button" className={method === m ? 'on' : ''} aria-pressed={method === m} onClick={() => setMethod(m)}>{t(SUPPLIER_METHOD_NAMES[m])}</button>)}
-          </div>
-          {method !== 'credit' && <NumberInput label={t('Amount paid now (₹)')} value={paid} onChange={setPaid} placeholder={String(sums.total)} />}
-          {method !== 'credit' && method !== 'cash' && <label>{t('Reference (optional)')}<input value={reference} onChange={(e) => setReference(e.target.value)} /></label>}
-          <label>{t('Notes')}<input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+          <Group title={t('Paid now')}>
+            <div className="choice" role="group" aria-label={t('How is it paid?')}>
+              <button type="button" className={method === 'credit' ? 'on' : ''} aria-pressed={method === 'credit'} onClick={() => setMethod('credit')}>{t('Nothing now')}</button>
+              {SUPPLIER_PAYMENT_METHODS.map((m) => <button key={m} type="button" className={method === m ? 'on' : ''} aria-pressed={method === m} onClick={() => setMethod(m)}>{t(SUPPLIER_METHOD_NAMES[m])}</button>)}
+            </div>
+            {method !== 'credit' && <NumberInput label={t('Amount paid now (₹)')} value={paid} onChange={setPaid} placeholder={String(sums.total)} />}
+            {method !== 'credit' && method !== 'cash' && <label>{t('Reference (optional)')}<input value={reference} onChange={(e) => setReference(e.target.value)} /></label>}
+            <label>{t('Notes')}<input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+          </Group>
         </>
       )}
       <Problem text={error} />

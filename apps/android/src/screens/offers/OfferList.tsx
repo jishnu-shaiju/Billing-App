@@ -5,7 +5,7 @@ import {
   type OfferInput, type OfferKind, type Product, type ShopOffer,
 } from '@shop/data'
 import { useLang } from '../../lang'
-import { NumberInput, Problem, qty, rupees, Screen, Sheet, toNumber, useAction, useLoad } from '../../ui'
+import { Group, NumberInput, Problem, qty, rupees, Screen, Sheet, toNumber, useAction, useLoad } from '../../ui'
 import type { Session } from '../Main'
 import { postersHtml, shelfTagsHtml } from './pages'
 import { DAY_NAMES, dealText, KINDS, statusOf, targetText, whenText } from './words'
@@ -148,69 +148,75 @@ function OfferEdit({ session, offer, onClose }: { session: Session; offer: ShopO
   return (
     <Screen title={offer ? offer.name : t('New offer')} onBack={onClose}>
       <form onSubmit={save}>
-        <label>{t('Kind of offer')}
-          <select value={kind} onChange={(e) => setKind(e.target.value as OfferKind)}>{KINDS.map((k) => <option key={k.id} value={k.id}>{t(k.label)}</option>)}</select>
-        </label>
-        {choices.length > 0 && (
-          <div className="choice small" role="group" aria-label={t('What is it on?')}>
-            {choices.map((choice) => <button key={choice} type="button" className={on === choice ? 'on' : ''} aria-pressed={on === choice} onClick={() => setOn(choice)}>{t(choice === 'product' ? 'One product' : choice === 'category' ? 'A category' : 'Everything')}</button>)}
-          </div>
-        )}
-        {onProduct && <ProductPick session={session} label={kind === 'buy_other' ? t('The customer buys') : t('Product')} value={product} onChange={setProduct} />}
-        {onCategory && (
-          <label>{t('Category')}
-            <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}><option value="">{t('Choose…')}</option>{(categories.value ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        <Group title={t('What the offer is')}>
+          <label>{t('Kind of offer')}
+            <select value={kind} onChange={(e) => setKind(e.target.value as OfferKind)}>{KINDS.map((k) => <option key={k.id} value={k.id}>{t(k.label)}</option>)}</select>
           </label>
-        )}
-        {kind === 'buy_other' && <ProductPick session={session} label={t('They get')} value={getProduct} onChange={setGetProduct} />}
-        {kind === 'combo' && (
-          <>
-            {items.map((item, index) => (
-              <div key={item.id} className="row plain">
-                <span><strong>{item.name}</strong></span>
-                <input type="number" inputMode="numeric" min={1} style={{ width: '5em' }} aria-label={t('How many of {name}', { name: item.name })} value={item.quantity} onChange={(e) => setItems(items.map((it, i) => (i === index ? { ...it, quantity: e.target.value } : it)))} />
-                <button type="button" className="quiet danger" onClick={() => setItems(items.filter((_, i) => i !== index))} aria-label={t('Take {name} out', { name: item.name })}>✕</button>
-              </div>
-            ))}
-            <ProductPick session={session} label={t('Add a product to the combo')} value={null} onChange={(picked) => { if (picked && !items.some((item) => item.id === picked.id)) setItems([...items, { ...picked, quantity: '1' }]) }} />
-          </>
-        )}
-        {(kind === 'buy_get' || kind === 'buy_other' || kind === 'qty_price') && (
+          {choices.length > 0 && (
+            <div className="choice small" role="group" aria-label={t('What is it on?')}>
+              {choices.map((choice) => <button key={choice} type="button" className={on === choice ? 'on' : ''} aria-pressed={on === choice} onClick={() => setOn(choice)}>{t(choice === 'product' ? 'One product' : choice === 'category' ? 'A category' : 'Everything')}</button>)}
+            </div>
+          )}
+          {onProduct && <ProductPick session={session} label={kind === 'buy_other' ? t('The customer buys') : t('Product')} value={product} onChange={setProduct} />}
+          {onCategory && (
+            <label>{t('Category')}
+              <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}><option value="">{t('Choose…')}</option>{(categories.value ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            </label>
+          )}
+          {kind === 'buy_other' && <ProductPick session={session} label={t('They get')} value={getProduct} onChange={setGetProduct} />}
+          {kind === 'combo' && (
+            <>
+              {items.map((item, index) => (
+                <div key={item.id} className="row plain">
+                  <span><strong>{item.name}</strong></span>
+                  <input type="number" inputMode="numeric" min={1} style={{ width: '5em' }} aria-label={t('How many of {name}', { name: item.name })} value={item.quantity} onChange={(e) => setItems(items.map((it, i) => (i === index ? { ...it, quantity: e.target.value } : it)))} />
+                  <button type="button" className="quiet danger" onClick={() => setItems(items.filter((_, i) => i !== index))} aria-label={t('Take {name} out', { name: item.name })}>✕</button>
+                </div>
+              ))}
+              <ProductPick session={session} label={t('Add a product to the combo')} value={null} onChange={(picked) => { if (picked && !items.some((item) => item.id === picked.id)) setItems([...items, { ...picked, quantity: '1' }]) }} />
+            </>
+          )}
+          {(kind === 'buy_get' || kind === 'buy_other' || kind === 'qty_price') && (
+            <div className="pair">
+              <NumberInput label={kind === 'qty_price' ? t('How many make the set') : t('Buy how many')} value={buyQty} onChange={setBuyQty} />
+              {kind !== 'qty_price' && <NumberInput label={kind === 'buy_get' ? t('How many free') : t('Get how many')} value={getQty} onChange={setGetQty} />}
+            </div>
+          )}
+          {kind === 'bill' && <NumberInput label={t('The bill must come to (₹)')} value={minSpend} onChange={setMinSpend} />}
+          {kind !== 'buy_get' && (
+            <NumberInput
+              label={kind === 'percent' || kind === 'near_expiry' ? t('Percent off') : kind === 'buy_other' ? t('Percent off what they get (100 = free)') : kind === 'flat' ? t('Rupees off each') : kind === 'qty_price' ? t('Price for the set (₹)') : kind === 'combo' ? t('Price for the combo (₹)') : t('Rupees off the bill')}
+              value={value} onChange={setValue} placeholder={percent ? '%' : '₹'}
+            />
+          )}
+          {kind === 'near_expiry' && <NumberInput label={t('For stock that expires within (days)')} value={expiryDays} onChange={setExpiryDays} step="1" />}
+        </Group>
+        <Group title={t('Name and dates')}>
+          <label>{t('Name of the offer')}<input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={t('Left empty, a name is made')} /></label>
           <div className="pair">
-            <NumberInput label={kind === 'qty_price' ? t('How many make the set') : t('Buy how many')} value={buyQty} onChange={setBuyQty} />
-            {kind !== 'qty_price' && <NumberInput label={kind === 'buy_get' ? t('How many free') : t('Get how many')} value={getQty} onChange={setGetQty} />}
+            <label>{t('First day')}<input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></label>
+            <label>{t('Last day')}<input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>
           </div>
-        )}
-        {kind === 'bill' && <NumberInput label={t('The bill must come to (₹)')} value={minSpend} onChange={setMinSpend} />}
-        {kind !== 'buy_get' && (
-          <NumberInput
-            label={kind === 'percent' || kind === 'near_expiry' ? t('Percent off') : kind === 'buy_other' ? t('Percent off what they get (100 = free)') : kind === 'flat' ? t('Rupees off each') : kind === 'qty_price' ? t('Price for the set (₹)') : kind === 'combo' ? t('Price for the combo (₹)') : t('Rupees off the bill')}
-            value={value} onChange={setValue} placeholder={percent ? '%' : '₹'}
-          />
-        )}
-        {kind === 'near_expiry' && <NumberInput label={t('For stock that expires within (days)')} value={expiryDays} onChange={setExpiryDays} step="1" />}
-        <label>{t('Name of the offer')}<input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={t('Left empty, a name is made')} /></label>
-        <div className="pair">
-          <label>{t('First day')}<input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></label>
-          <label>{t('Last day')}<input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>
-        </div>
-        <label className="check"><input type="checkbox" checked={membersOnly} onChange={(e) => setMembersOnly(e.target.checked)} /><span>{t('Only for bills with a customer’s name')}</span></label>
+          <label className="check"><input type="checkbox" checked={membersOnly} onChange={(e) => setMembersOnly(e.target.checked)} /><span>{t('Only for bills with a customer’s name')}</span></label>
+        </Group>
         {more ? (
           <>
-            <div className="choice small" role="group" aria-label={t('Days of the week (none chosen: every day)')}>
-              {DAY_NAMES.map((day, index) => <button key={day} type="button" className={days.includes(index) ? 'on' : ''} aria-pressed={days.includes(index)} onClick={() => setDays(days.includes(index) ? days.filter((d) => d !== index) : [...days, index])}>{t(day)}</button>)}
-            </div>
-            <p className="hint">{t('Days of the week (none chosen: every day)')}</p>
-            <div className="pair">
-              <label>{t('From (time)')}<input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} /></label>
-              <label>{t('To (time)')}<input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} /></label>
-            </div>
-            {kind !== 'bill' && <NumberInput label={t('Most on one bill (units)')} value={maxPerBill} onChange={setMaxPerBill} placeholder={t('No limit')} />}
-            <div className="pair">
-              <NumberInput label={t('Most in all (units)')} value={maxTotal} onChange={setMaxTotal} placeholder={t('No limit')} />
-              <NumberInput label={t('Most discount in all (₹)')} value={budget} onChange={setBudget} placeholder={t('No limit')} />
-            </div>
-            <label className="check"><input type="checkbox" checked={combinable} onChange={(e) => setCombinable(e.target.checked)} /><span>{t('May be used together with a typed-in discount or points')}</span></label>
+            <Group title={t('Weekdays, hours and limits')}>
+              <div className="choice small" role="group" aria-label={t('Days of the week (none chosen: every day)')}>
+                {DAY_NAMES.map((day, index) => <button key={day} type="button" className={days.includes(index) ? 'on' : ''} aria-pressed={days.includes(index)} onClick={() => setDays(days.includes(index) ? days.filter((d) => d !== index) : [...days, index])}>{t(day)}</button>)}
+              </div>
+              <p className="hint">{t('Days of the week (none chosen: every day)')}</p>
+              <div className="pair">
+                <label>{t('From (time)')}<input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} /></label>
+                <label>{t('To (time)')}<input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} /></label>
+              </div>
+              {kind !== 'bill' && <NumberInput label={t('Most on one bill (units)')} value={maxPerBill} onChange={setMaxPerBill} placeholder={t('No limit')} />}
+              <div className="pair">
+                <NumberInput label={t('Most in all (units)')} value={maxTotal} onChange={setMaxTotal} placeholder={t('No limit')} />
+                <NumberInput label={t('Most discount in all (₹)')} value={budget} onChange={setBudget} placeholder={t('No limit')} />
+              </div>
+              <label className="check"><input type="checkbox" checked={combinable} onChange={(e) => setCombinable(e.target.checked)} /><span>{t('May be used together with a typed-in discount or points')}</span></label>
+            </Group>
           </>
         ) : (
           <button type="button" className="quiet" onClick={() => setMore(true)}>{t('Weekdays, hours and limits')}</button>

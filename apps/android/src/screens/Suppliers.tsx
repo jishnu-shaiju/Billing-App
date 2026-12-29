@@ -7,7 +7,7 @@ import {
 } from '@shop/data'
 import { can, isSeniorUser } from '../can'
 import { useLang } from '../lang'
-import { NumberInput, Problem, qty, rupees, Screen, Sheet, shortTime, toNumber, useAction, useLoad } from '../ui'
+import { Group, NumberInput, Problem, qty, rupees, Screen, Sheet, shortTime, toNumber, useAction, useLoad } from '../ui'
 import type { Session } from './Main'
 
 export const SUPPLIER_METHOD_NAMES: Record<string, string> = { cash: 'Cash', upi: 'UPI', bank: 'Bank transfer', cheque: 'Cheque', card: 'Card' }
@@ -271,14 +271,20 @@ export function SupplierEdit({ session, supplier, onClose, onRemoved, onSaved }:
   return (
     <Screen title={supplier ? t('Change supplier') : t('New supplier')} onBack={onClose}>
       <form onSubmit={submit}>
-        <label>{t('Name')}<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
-        <label>{t('Person to talk to')}<input value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} /></label>
-        <label>{t('Phone')}<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" /></label>
-        <label>{t('Address')}<textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} /></label>
-        <label>{t('GST number (optional)')}<input value={gstin} onChange={(e) => setGstin(e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>
-        <NumberInput label={t('Days to pay a bill (0 = not agreed)')} value={paymentDays} onChange={setPaymentDays} placeholder="0" step="1" />
-        {!supplier && <NumberInput label={t('The shop already owes (₹)')} value={opening} onChange={setOpening} placeholder="0" />}
-        {supplier && <label className="check"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /><span>{t('We still buy from this supplier')}</span></label>}
+        <Group title={t('Name and phone')}>
+          <label>{t('Name')}<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
+          <label>{t('Person to talk to')}<input value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} /></label>
+          <label>{t('Phone')}<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" /></label>
+        </Group>
+        <Group title={t('Address and GST')}>
+          <label>{t('Address')}<textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} /></label>
+          <label>{t('GST number (optional)')}<input value={gstin} onChange={(e) => setGstin(e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>
+        </Group>
+        <Group title={t('Buying and paying')}>
+          <NumberInput label={t('Days to pay a bill (0 = not agreed)')} value={paymentDays} onChange={setPaymentDays} placeholder="0" step="1" />
+          {!supplier && <NumberInput label={t('The shop already owes (₹)')} value={opening} onChange={setOpening} placeholder="0" />}
+          {supplier && <label className="check"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /><span>{t('We still buy from this supplier')}</span></label>}
+        </Group>
         <Problem text={error} />
         <button className="primary" type="submit" disabled={busy}>{busy ? t('Please wait…') : t('Save')}</button>
         {supplier && user.role !== 'Cashier' && <button type="button" className="danger" disabled={busy} onClick={remove}>{t('Remove this supplier')}</button>}

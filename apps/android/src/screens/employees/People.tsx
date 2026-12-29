@@ -5,7 +5,7 @@ import {
 } from '@shop/data'
 import { isAdmin } from '../../can'
 import { useLang } from '../../lang'
-import { NumberInput, Problem, rupees, Screen, Sheet, toNumber, useAction, useLoad } from '../../ui'
+import { Group, NumberInput, Problem, rupees, Screen, Sheet, toNumber, useAction, useLoad } from '../../ui'
 import type { Session } from '../Main'
 import { clockLabel, ID_NAMES, JOB_NAMES, monthLabel } from './shared'
 
@@ -275,47 +275,55 @@ function PersonEdit({ session, person, onClose }: { session: Session; person: Em
   return (
     <Screen title={person ? t('Change employee') : t('New employee')} onBack={onClose}>
       <form onSubmit={submit}>
-        <label>{t('Name')}<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
-        <label>{t('Phone')}<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" /></label>
-        <label>{t('Job')}
-          <select value={job} onChange={(e) => setJob(e.target.value as EmployeeJob)}>{JOBS.map((one) => <option key={one} value={one}>{t(JOB_NAMES[one])}</option>)}</select>
-        </label>
-        <div className="choice small" role="group" aria-label={t('Also works as')}>
-          {JOBS.filter((one) => one !== job && one !== 'other').map((one) => <button key={one} type="button" className={otherJobs.includes(one) ? 'on' : ''} aria-pressed={otherJobs.includes(one)} onClick={() => toggle(one)}>{t(JOB_NAMES[one])}</button>)}
-        </div>
-        <label>{t('Joined on')}<input type="date" value={joinedOn} onChange={(e) => setJoinedOn(e.target.value)} /></label>
-        <div className="pair">
-          <label>{t('Day starts')}<input type="time" value={dayStart} onChange={(e) => setDayStart(e.target.value)} /></label>
-          <label>{t('Day ends')}<input type="time" value={dayEnd} onChange={(e) => setDayEnd(e.target.value)} /></label>
-        </div>
-        <p className="hint">{t('Coming more than 10 minutes after the start counts as late. Leave both empty for no late mark.')}</p>
-        <NumberInput label={t('Leave days in a year')} value={leavePerYear} onChange={setLeavePerYear} step="1" />
+        <Group title={t('Name and phone')}>
+          <label>{t('Name')}<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
+          <label>{t('Phone')}<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" /></label>
+        </Group>
+        <Group title={t('Job and hours')}>
+          <label>{t('Job')}
+            <select value={job} onChange={(e) => setJob(e.target.value as EmployeeJob)}>{JOBS.map((one) => <option key={one} value={one}>{t(JOB_NAMES[one])}</option>)}</select>
+          </label>
+          <div className="choice small" role="group" aria-label={t('Also works as')}>
+            {JOBS.filter((one) => one !== job && one !== 'other').map((one) => <button key={one} type="button" className={otherJobs.includes(one) ? 'on' : ''} aria-pressed={otherJobs.includes(one)} onClick={() => toggle(one)}>{t(JOB_NAMES[one])}</button>)}
+          </div>
+          <label>{t('Joined on')}<input type="date" value={joinedOn} onChange={(e) => setJoinedOn(e.target.value)} /></label>
+          <div className="pair">
+            <label>{t('Day starts')}<input type="time" value={dayStart} onChange={(e) => setDayStart(e.target.value)} /></label>
+            <label>{t('Day ends')}<input type="time" value={dayEnd} onChange={(e) => setDayEnd(e.target.value)} /></label>
+          </div>
+          <p className="hint">{t('Coming more than 10 minutes after the start counts as late. Leave both empty for no late mark.')}</p>
+          <NumberInput label={t('Leave days in a year')} value={leavePerYear} onChange={setLeavePerYear} step="1" />
+        </Group>
         {mayPay && (
           <>
-            <div className="choice" role="group" aria-label={t('How are they paid?')}>
-              <button type="button" className={payType === 'monthly' ? 'on' : ''} aria-pressed={payType === 'monthly'} onClick={() => setPayType('monthly')}>{t('Salary a month')}</button>
-              <button type="button" className={payType === 'daily' ? 'on' : ''} aria-pressed={payType === 'daily'} onClick={() => setPayType('daily')}>{t('Wage a day')}</button>
-            </div>
-            <NumberInput label={payType === 'daily' ? t('Wage a day (₹)') : t('Salary a month (₹)')} value={payRate} onChange={setPayRate} placeholder="0" />
-            <NumberInput label={t('Overtime an hour (₹, 0 = none)')} value={overtime} onChange={setOvertime} placeholder="0" />
-            {sells && (
-              <div className="pair">
-                <NumberInput label={t('Sales target a month (₹)')} value={goal} onChange={setGoal} placeholder="0" />
-                <NumberInput label={t('Incentive when reached (₹)')} value={incentive} onChange={setIncentive} placeholder="0" />
+            <Group title={t('Salary')}>
+              <div className="choice" role="group" aria-label={t('How are they paid?')}>
+                <button type="button" className={payType === 'monthly' ? 'on' : ''} aria-pressed={payType === 'monthly'} onClick={() => setPayType('monthly')}>{t('Salary a month')}</button>
+                <button type="button" className={payType === 'daily' ? 'on' : ''} aria-pressed={payType === 'daily'} onClick={() => setPayType('daily')}>{t('Wage a day')}</button>
               </div>
-            )}
+              <NumberInput label={payType === 'daily' ? t('Wage a day (₹)') : t('Salary a month (₹)')} value={payRate} onChange={setPayRate} placeholder="0" />
+              <NumberInput label={t('Overtime an hour (₹, 0 = none)')} value={overtime} onChange={setOvertime} placeholder="0" />
+              {sells && (
+                <div className="pair">
+                  <NumberInput label={t('Sales target a month (₹)')} value={goal} onChange={setGoal} placeholder="0" />
+                  <NumberInput label={t('Incentive when reached (₹)')} value={incentive} onChange={setIncentive} placeholder="0" />
+                </div>
+              )}
+            </Group>
           </>
         )}
-        <label>{t('ID proof')}
-          <select value={idType} onChange={(e) => setIdType(e.target.value)}>
-            <option value="">{t('None')}</option>
-            {Object.keys(ID_NAMES).map((one) => <option key={one} value={one}>{t(ID_NAMES[one])}</option>)}
-          </select>
-        </label>
-        {idType && <label>{t('ID number')}<input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>}
-        {idType === 'aadhaar' && <p className="hint">{t('Only the last four digits of an Aadhaar number are kept.')}</p>}
-        <label>{t('Emergency contact')}<input value={emergency} onChange={(e) => setEmergency(e.target.value)} /></label>
-        <label>{t('Notes')}<input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+        <Group title={t('ID proof and notes')}>
+          <label>{t('ID proof')}
+            <select value={idType} onChange={(e) => setIdType(e.target.value)}>
+              <option value="">{t('None')}</option>
+              {Object.keys(ID_NAMES).map((one) => <option key={one} value={one}>{t(ID_NAMES[one])}</option>)}
+            </select>
+          </label>
+          {idType && <label>{t('ID number')}<input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>}
+          {idType === 'aadhaar' && <p className="hint">{t('Only the last four digits of an Aadhaar number are kept.')}</p>}
+          <label>{t('Emergency contact')}<input value={emergency} onChange={(e) => setEmergency(e.target.value)} /></label>
+          <label>{t('Notes')}<input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+        </Group>
         <Problem text={error} />
         <button className="primary" type="submit" disabled={busy}>{busy ? t('Please wait…') : t('Save')}</button>
       </form>

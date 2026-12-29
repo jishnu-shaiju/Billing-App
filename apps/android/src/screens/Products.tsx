@@ -7,7 +7,7 @@ import { can } from '../can'
 import { useLang } from '../lang'
 import { MicButton } from '../mic'
 import { PhotoField, Thumb } from '../photo'
-import { Chips, NumberInput, Problem, qty, rupees, Screen, Sheet, shortTime, toNumber, useAction, useLoad } from '../ui'
+import { Chips, Group, NumberInput, Problem, qty, rupees, Screen, Sheet, shortTime, toNumber, useAction, useLoad } from '../ui'
 import type { Session } from './Main'
 import { DesignList, DesignPage, VariantForm } from './products/Designs'
 
@@ -179,38 +179,46 @@ function ProductEdit({ session, id, barcode, onClose }: { session: Session; id: 
       {id && product && <PhotoField session={session} ownerKind="product" ownerId={id} label={t('Photo')} disabled={!mayEdit} />}
       <form onSubmit={submit}>
         <fieldset disabled={!mayEdit}>
-          <label>{t('Name')}<input value={form.name} onChange={(e) => set('name', e.target.value)} required /></label>
-          <label>{t('Name in Malayalam (optional)')}<input value={form.nameMl} onChange={(e) => set('nameMl', e.target.value)} lang="ml" /></label>
-          <label>{t('Barcode or code')}
-            <span className="with-button"><input value={form.barcode} onChange={(e) => set('barcode', e.target.value)} autoCapitalize="none" autoCorrect="off" placeholder={t('Leave empty: the shop gives it a code')} /><button type="button" onClick={() => setScanning(true)}>{t('Scan')}</button></span>
-          </label>
-          <Chips label={t('Category')} value={form.categoryId || 'new'} onChange={(v) => set('categoryId', v)} options={[...(loaded.value?.categories ?? []).map((c) => ({ value: c.id, label: c.name })), { value: 'new', label: `+ ${t('New category…')}`, tone: 'add' }]} />
-          {(form.categoryId === 'new' || !form.categoryId) && <label>{t('Name of the new category')}<input value={form.newCategory} onChange={(e) => set('newCategory', e.target.value)} /></label>}
-          {sized && (
+          <Group title={t('Name and code')}>
+            <label>{t('Name')}<input value={form.name} onChange={(e) => set('name', e.target.value)} required /></label>
+            <label>{t('Name in Malayalam (optional)')}<input value={form.nameMl} onChange={(e) => set('nameMl', e.target.value)} lang="ml" /></label>
+            <label>{t('Barcode or code')}
+              <span className="with-button"><input value={form.barcode} onChange={(e) => set('barcode', e.target.value)} autoCapitalize="none" autoCorrect="off" placeholder={t('Leave empty: the shop gives it a code')} /><button type="button" onClick={() => setScanning(true)}>{t('Scan')}</button></span>
+            </label>
+          </Group>
+          <Group title={t('Category and kind')}>
+            <Chips label={t('Category')} value={form.categoryId || 'new'} onChange={(v) => set('categoryId', v)} options={[...(loaded.value?.categories ?? []).map((c) => ({ value: c.id, label: c.name })), { value: 'new', label: `+ ${t('New category…')}`, tone: 'add' }]} />
+            {(form.categoryId === 'new' || !form.categoryId) && <label>{t('Name of the new category')}<input value={form.newCategory} onChange={(e) => set('newCategory', e.target.value)} /></label>}
+            {sized && (
+              <div className="pair">
+                <label>{t('Size')}<input value={form.size} onChange={(e) => set('size', e.target.value)} autoCapitalize="characters" /></label>
+                <label>{t('Colour')}<input value={form.colour} onChange={(e) => set('colour', e.target.value)} /></label>
+              </div>
+            )}
+            {sized && <label>{t('Style code (the same for every size and colour of one design)')}<input value={form.styleCode} onChange={(e) => set('styleCode', e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>}
+          </Group>
+          <Group title={t('Prices and tax')}>
             <div className="pair">
-              <label>{t('Size')}<input value={form.size} onChange={(e) => set('size', e.target.value)} autoCapitalize="characters" /></label>
-              <label>{t('Colour')}<input value={form.colour} onChange={(e) => set('colour', e.target.value)} /></label>
+              <NumberInput label={t('Selling price (with GST)')} value={form.sellingPrice} onChange={(v) => set('sellingPrice', v)} />
+              <NumberInput label={t('MRP (optional)')} value={form.mrp} onChange={(v) => set('mrp', v)} />
             </div>
-          )}
-          {sized && <label>{t('Style code (the same for every size and colour of one design)')}<input value={form.styleCode} onChange={(e) => set('styleCode', e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>}
-          <div className="pair">
-            <NumberInput label={t('Selling price (with GST)')} value={form.sellingPrice} onChange={(v) => set('sellingPrice', v)} />
-            <NumberInput label={t('MRP (optional)')} value={form.mrp} onChange={(v) => set('mrp', v)} />
-          </div>
-          <div className="pair">
-            <NumberInput label={t('Purchase price')} value={form.purchasePrice} onChange={(v) => set('purchasePrice', v)} />
-            <label>{t('HSN code (optional)')}<input value={form.hsn} onChange={(e) => set('hsn', e.target.value)} inputMode="numeric" /></label>
-          </div>
-          <Chips label={t('GST %')} value={form.gstRate} onChange={(v) => set('gstRate', v)} options={[...new Set([0, 3, 5, 12, 18, 28, Number(form.gstRate)])].sort((x, y) => x - y).map((rate) => ({ value: String(rate), label: `${rate}%` }))} />
-          <Chips label={t('Unit')} value={form.unit} onChange={(v) => set('unit', v)} options={[...new Set([...UNITS, form.unit])].map((unit) => ({ value: unit, label: unit }))} />
-          <label className="check"><input type="checkbox" checked={form.trackStock} onChange={(e) => set('trackStock', e.target.checked)} /><span>{t('Count the stock of this product')}</span></label>
-          {form.trackStock && (
             <div className="pair">
-              {!id && <NumberInput label={t('Stock in the shop now')} value={form.openingStock} onChange={(v) => set('openingStock', v)} placeholder="0" />}
-              <NumberInput label={t('Warn when stock is at or below')} value={form.lowStock} onChange={(v) => set('lowStock', v)} placeholder={String(loaded.value?.settings.lowStockDefault ?? 0)} />
+              <NumberInput label={t('Purchase price')} value={form.purchasePrice} onChange={(v) => set('purchasePrice', v)} />
+              <label>{t('HSN code (optional)')}<input value={form.hsn} onChange={(e) => set('hsn', e.target.value)} inputMode="numeric" /></label>
             </div>
-          )}
-          {id && <label className="check"><input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} /><span>{t('This product is sold')}</span></label>}
+            <Chips label={t('GST %')} value={form.gstRate} onChange={(v) => set('gstRate', v)} options={[...new Set([0, 3, 5, 12, 18, 28, Number(form.gstRate)])].sort((x, y) => x - y).map((rate) => ({ value: String(rate), label: `${rate}%` }))} />
+            <Chips label={t('Unit')} value={form.unit} onChange={(v) => set('unit', v)} options={[...new Set([...UNITS, form.unit])].map((unit) => ({ value: unit, label: unit }))} />
+          </Group>
+          <Group title={t('Stock count')}>
+            <label className="check"><input type="checkbox" checked={form.trackStock} onChange={(e) => set('trackStock', e.target.checked)} /><span>{t('Count the stock of this product')}</span></label>
+            {form.trackStock && (
+              <div className="pair">
+                {!id && <NumberInput label={t('Stock in the shop now')} value={form.openingStock} onChange={(v) => set('openingStock', v)} placeholder="0" />}
+                <NumberInput label={t('Warn when stock is at or below')} value={form.lowStock} onChange={(v) => set('lowStock', v)} placeholder={String(loaded.value?.settings.lowStockDefault ?? 0)} />
+              </div>
+            )}
+            {id && <label className="check"><input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} /><span>{t('This product is sold')}</span></label>}
+          </Group>
           {!id && <p className="hint">{t('A photo can be added after saving: open the product again.')}</p>}
           <Problem text={error} />
           {mayEdit && <button className="primary" type="submit" disabled={busy}>{busy ? t('Please wait…') : t('Save')}</button>}

@@ -16,7 +16,7 @@ import { Estimates } from './Estimates'
 import { refreshReminders, remindersOn, setRemindersOn } from '../flows/reminders'
 import { savedTextSize, savedTheme, setTextSize, setTheme, type TextSize, type Theme } from '../theme'
 import type { PairedPrinter, PrinterStatus } from '../platform/types'
-import { NumberInput, Problem, Screen, shortTime, toNumber, useAction, useLoad } from '../ui'
+import { Group, NumberInput, Problem, Screen, shortTime, toNumber, useAction, useLoad } from '../ui'
 import { fingerprintOn, setFingerprint } from './Lock'
 import type { Session } from './Main'
 import { AccountantFiles } from './AccountantFiles'
@@ -212,39 +212,43 @@ function Settings({ session, onBack }: { session: Session; onBack: () => void })
   return (
     <Screen title={t('Settings')} onBack={onBack}>
       <form onSubmit={submit}>
-        <h2>{t('About the shop')}</h2>
-        <label>{t('Shop name')}<input value={form.storeName} onChange={(e) => set('storeName', e.target.value)} required /></label>
-        <label>{t('Address')}<textarea value={form.address} onChange={(e) => set('address', e.target.value)} rows={2} /></label>
-        <label>{t('Phone')}<input value={form.phone} onChange={(e) => set('phone', e.target.value)} inputMode="tel" /></label>
-        <label>{t('GST number (leave empty if the shop has none)')}<input value={form.gstNumber} onChange={(e) => set('gstNumber', e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>
-        <label>{t('UPI ID for the pay QR code')}<input value={form.upiId} onChange={(e) => set('upiId', e.target.value)} autoCapitalize="none" autoCorrect="off" placeholder="name@bank" /></label>
-        <label>{t('Name shown in the UPI app')}<input value={form.upiName} onChange={(e) => set('upiName', e.target.value)} /></label>
-        <PhotoField session={session} ownerKind="shop" ownerId={SHOP_LOGO} label={t('Shop logo')} longSide={384} mime="image/png" />
-        <p className="hint">{t('The logo is printed at the top of receipts and shown on bills you send as a picture. A plain dark logo on a white background prints best. It is kept as soon as you choose it.')}</p>
+        <Group title={t('About the shop')}>
+          <label>{t('Shop name')}<input value={form.storeName} onChange={(e) => set('storeName', e.target.value)} required /></label>
+          <label>{t('Address')}<textarea value={form.address} onChange={(e) => set('address', e.target.value)} rows={2} /></label>
+          <label>{t('Phone')}<input value={form.phone} onChange={(e) => set('phone', e.target.value)} inputMode="tel" /></label>
+          <label>{t('GST number (leave empty if the shop has none)')}<input value={form.gstNumber} onChange={(e) => set('gstNumber', e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>
+          <label>{t('UPI ID for the pay QR code')}<input value={form.upiId} onChange={(e) => set('upiId', e.target.value)} autoCapitalize="none" autoCorrect="off" placeholder="name@bank" /></label>
+          <label>{t('Name shown in the UPI app')}<input value={form.upiName} onChange={(e) => set('upiName', e.target.value)} /></label>
+          <PhotoField session={session} ownerKind="shop" ownerId={SHOP_LOGO} label={t('Shop logo')} longSide={384} mime="image/png" />
+          <p className="hint">{t('The logo is printed at the top of receipts and shown on bills you send as a picture. A plain dark logo on a white background prints best. It is kept as soon as you choose it.')}</p>
+        </Group>
 
-        <h2>{t('Billing')}</h2>
-        <label>{t('Bill number prefix')}<input value={form.invoicePrefix} onChange={(e) => set('invoicePrefix', e.target.value)} maxLength={3} autoCapitalize="characters" autoCorrect="off" /></label>
-        <p className="hint">{t('The next bill will be {number}.', { number: loaded.value?.next ?? '' })}</p>
-        <label className="check"><input type="checkbox" checked={form.roundOff} onChange={(e) => set('roundOff', e.target.checked)} /><span>{t('Round every bill to the nearest rupee')}</span></label>
-        <label className="check"><input type="checkbox" checked={form.sellWhenShort} onChange={(e) => set('sellWhenShort', e.target.checked)} /><span>{t('Allow a sale when the stock on record is not enough')}</span></label>
-        <label className="check"><input type="checkbox" checked={form.sizeAndColour} onChange={(e) => set('sizeAndColour', e.target.checked)} /><span>{t('Products have a size and a colour (clothes, footwear)')}</span></label>
-        <label>{t('GST % for a new product')}<select value={form.defaultGstRate} onChange={(e) => set('defaultGstRate', Number(e.target.value))}>{[0, 3, 5, 12, 18, 28].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}</select></label>
-        {num('lowStockDefault', t('Warn about low stock at or below'))}
-        {num('discountApprovalPercent', t('A discount above this % needs a Manager (0 = never ask)'))}
+        <Group title={t('Billing')}>
+          <label>{t('Bill number prefix')}<input value={form.invoicePrefix} onChange={(e) => set('invoicePrefix', e.target.value)} maxLength={3} autoCapitalize="characters" autoCorrect="off" /></label>
+          <p className="hint">{t('The next bill will be {number}.', { number: loaded.value?.next ?? '' })}</p>
+          <label className="check"><input type="checkbox" checked={form.roundOff} onChange={(e) => set('roundOff', e.target.checked)} /><span>{t('Round every bill to the nearest rupee')}</span></label>
+          <label className="check"><input type="checkbox" checked={form.sellWhenShort} onChange={(e) => set('sellWhenShort', e.target.checked)} /><span>{t('Allow a sale when the stock on record is not enough')}</span></label>
+          <label className="check"><input type="checkbox" checked={form.sizeAndColour} onChange={(e) => set('sizeAndColour', e.target.checked)} /><span>{t('Products have a size and a colour (clothes, footwear)')}</span></label>
+          <label>{t('GST % for a new product')}<select value={form.defaultGstRate} onChange={(e) => set('defaultGstRate', Number(e.target.value))}>{[0, 3, 5, 12, 18, 28].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}</select></label>
+          {num('lowStockDefault', t('Warn about low stock at or below'))}
+          {num('discountApprovalPercent', t('A discount above this % needs a Manager (0 = never ask)'))}
+        </Group>
 
-        <h2>{t('Receipt')}</h2>
-        <label>{t('Paper width')}<select value={form.paperWidth} onChange={(e) => set('paperWidth', Number(e.target.value) as 58 | 80)}><option value={80}>80 mm</option><option value={58}>58 mm</option></select></label>
-        <label>{t('Receipt language')}<select value={form.receiptLanguage} onChange={(e) => set('receiptLanguage', e.target.value as 'en' | 'both')}><option value="en">{t('English only')}</option><option value="both">{t('English and Malayalam')}</option></select></label>
-        <label>{t('Product names on the receipt')}<select value={form.receiptProductNameMode} onChange={(e) => set('receiptProductNameMode', e.target.value as 'name' | 'name_ml')}><option value="name">{t('English name')}</option><option value="name_ml">{t('Malayalam name when there is one')}</option></select></label>
-        {num('receiptCopies', t('Copies of each receipt'))}
-        <label>{t('Line at the bottom of the receipt')}<input value={form.receiptFooter} onChange={(e) => set('receiptFooter', e.target.value)} /></label>
-        <label className="check"><input type="checkbox" checked={form.receiptUpiQr} onChange={(e) => set('receiptUpiQr', e.target.checked)} /><span>{t('Print the UPI QR code on receipts with money still to pay')}</span></label>
-        <label className="check"><input type="checkbox" checked={form.cashDrawer} onChange={(e) => set('cashDrawer', e.target.checked)} /><span>{t('Open the cash drawer after a cash sale (drawer plugged into the printer)')}</span></label>
+        <Group title={t('Receipt')}>
+          <label>{t('Paper width')}<select value={form.paperWidth} onChange={(e) => set('paperWidth', Number(e.target.value) as 58 | 80)}><option value={80}>80 mm</option><option value={58}>58 mm</option></select></label>
+          <label>{t('Receipt language')}<select value={form.receiptLanguage} onChange={(e) => set('receiptLanguage', e.target.value as 'en' | 'both')}><option value="en">{t('English only')}</option><option value="both">{t('English and Malayalam')}</option></select></label>
+          <label>{t('Product names on the receipt')}<select value={form.receiptProductNameMode} onChange={(e) => set('receiptProductNameMode', e.target.value as 'name' | 'name_ml')}><option value="name">{t('English name')}</option><option value="name_ml">{t('Malayalam name when there is one')}</option></select></label>
+          {num('receiptCopies', t('Copies of each receipt'))}
+          <label>{t('Line at the bottom of the receipt')}<input value={form.receiptFooter} onChange={(e) => set('receiptFooter', e.target.value)} /></label>
+          <label className="check"><input type="checkbox" checked={form.receiptUpiQr} onChange={(e) => set('receiptUpiQr', e.target.checked)} /><span>{t('Print the UPI QR code on receipts with money still to pay')}</span></label>
+          <label className="check"><input type="checkbox" checked={form.cashDrawer} onChange={(e) => set('cashDrawer', e.target.checked)} /><span>{t('Open the cash drawer after a cash sale (drawer plugged into the printer)')}</span></label>
+        </Group>
 
-        <h2>{t('This phone')}</h2>
-        {num('autoLockMinutes', t('Lock after this many minutes without a touch (0 = never)'))}
-        {num('backupReminderDays', t('Remind when no backup has left the phone for this many days (0 = never)'))}
-        <label>{t('Where new versions are looked for (GitHub owner/name; empty = never look)')}<input value={form.updateRepository} onChange={(e) => set('updateRepository', e.target.value)} autoCapitalize="none" autoCorrect="off" /></label>
+        <Group title={t('This phone')}>
+          {num('autoLockMinutes', t('Lock after this many minutes without a touch (0 = never)'))}
+          {num('backupReminderDays', t('Remind when no backup has left the phone for this many days (0 = never)'))}
+          <label>{t('Where new versions are looked for (GitHub owner/name; empty = never look)')}<input value={form.updateRepository} onChange={(e) => set('updateRepository', e.target.value)} autoCapitalize="none" autoCorrect="off" /></label>
+        </Group>
 
         <Problem text={error} />
         {saved && <p role="status" className="paid">{t('Saved.')}</p>}
@@ -547,12 +551,16 @@ function StaffEdit({ session, person, onClose }: { session: Session; person: Use
     return (
       <Screen title={t('New staff member')} onBack={onClose}>
         <form onSubmit={create}>
-          <label>{t('Name')}<input value={fullName} onChange={(e) => setFullName(e.target.value)} required /></label>
-          <label>{t('Username')}<input value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" autoCorrect="off" required /></label>
-          <label>{t('First password')}<input value={password} onChange={(e) => setPassword(e.target.value)} autoCapitalize="none" autoCorrect="off" required /></label>
-          <p className="hint">{t('They will be asked to choose their own password when they first sign in.')}</p>
-          {roleSelect}
-          {permissionBoxes}
+          <Group title={t('Name and login')}>
+            <label>{t('Name')}<input value={fullName} onChange={(e) => setFullName(e.target.value)} required /></label>
+            <label>{t('Username')}<input value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" autoCorrect="off" required /></label>
+            <label>{t('First password')}<input value={password} onChange={(e) => setPassword(e.target.value)} autoCapitalize="none" autoCorrect="off" required /></label>
+            <p className="hint">{t('They will be asked to choose their own password when they first sign in.')}</p>
+          </Group>
+          <Group title={t('What they may do')}>
+            {roleSelect}
+            {permissionBoxes}
+          </Group>
           <Problem text={error} />
           <button className="primary" type="submit" disabled={busy}>{busy ? t('Please wait…') : t('Save')}</button>
         </form>

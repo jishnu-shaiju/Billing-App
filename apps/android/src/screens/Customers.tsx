@@ -5,7 +5,7 @@ import {
 } from '@shop/data'
 import { can } from '../can'
 import { useLang } from '../lang'
-import { NumberInput, Problem, rupees, Screen, Sheet, shortTime, toNumber, useAction, useLoad } from '../ui'
+import { Group, NumberInput, Problem, rupees, Screen, Sheet, shortTime, toNumber, useAction, useLoad } from '../ui'
 import { CustomerCredit, CustomerTools, dayText, ledgerName } from './Dues'
 import type { Session } from './Main'
 
@@ -239,19 +239,29 @@ function CustomerEdit({ session, customer, onClose, onRemoved }: { session: Sess
   return (
     <Screen title={customer ? t('Change customer') : t('New customer')} onBack={onClose}>
       <form onSubmit={submit}>
-        <label>{t('Name')}<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
-        <label>{t('Phone')}<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" /></label>
-        <label>{t('Area')}<input value={area} onChange={(e) => setArea(e.target.value)} /></label>
-        <label>{t('Address')}<textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} /></label>
-        <label>{t('GST number (optional)')}<input value={gstin} onChange={(e) => setGstin(e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>
-        {mayLimit && <NumberInput label={t('Credit limit (₹, 0 = no limit)')} value={creditLimit} onChange={setCreditLimit} placeholder="0" />}
-        {!customer && <NumberInput label={t('Already owes (₹)')} value={opening} onChange={setOpening} placeholder="0" />}
-        <label>{t('Notes')}<input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
-        <div className="pair">
-          <label>{t('Birthday')}<input type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} /></label>
-          <label>{t('Anniversary')}<input type="date" value={anniversary} onChange={(e) => setAnniversary(e.target.value)} /></label>
-        </div>
-        <p className="hint">{t('Only the day and the month are kept.')}</p>
+        <Group title={t('Name and phone')}>
+          <label>{t('Name')}<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
+          <label>{t('Phone')}<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" /></label>
+        </Group>
+        <Group title={t('Address and GST')}>
+          <label>{t('Area')}<input value={area} onChange={(e) => setArea(e.target.value)} /></label>
+          <label>{t('Address')}<textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} /></label>
+          <label>{t('GST number (optional)')}<input value={gstin} onChange={(e) => setGstin(e.target.value)} autoCapitalize="characters" autoCorrect="off" /></label>
+        </Group>
+        {(mayLimit || !customer) && (
+          <Group title={t('Credit')}>
+            {mayLimit && <NumberInput label={t('Credit limit (₹, 0 = no limit)')} value={creditLimit} onChange={setCreditLimit} placeholder="0" />}
+            {!customer && <NumberInput label={t('Already owes (₹)')} value={opening} onChange={setOpening} placeholder="0" />}
+          </Group>
+        )}
+        <Group title={t('Notes and special days')}>
+          <label>{t('Notes')}<input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+          <div className="pair">
+            <label>{t('Birthday')}<input type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} /></label>
+            <label>{t('Anniversary')}<input type="date" value={anniversary} onChange={(e) => setAnniversary(e.target.value)} /></label>
+          </div>
+          <p className="hint">{t('Only the day and the month are kept.')}</p>
+        </Group>
         <Problem text={error} />
         <button className="primary" type="submit" disabled={busy}>{busy ? t('Please wait…') : t('Save')}</button>
         {customer && user.role !== 'Cashier' && <button type="button" className="danger" disabled={busy} onClick={remove}>{t('Remove this customer')}</button>}

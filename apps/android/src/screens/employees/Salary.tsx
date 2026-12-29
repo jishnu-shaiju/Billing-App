@@ -114,7 +114,7 @@ function LineSheet({ session, line, month, onClose }: { session: Session; line: 
       </div>
       {!paid && (
         <form onSubmit={pay}>
-          <h2>{t('Pay')}</h2>
+          <h2>{t('Salary')}</h2>
           <NumberInput label={t('Extra bonus for this person (₹)')} value={bonus} onChange={setBonus} placeholder="0" />
           {line.advanceDue > 0 && <NumberInput label={t('Advance to take off (₹, owes {amount})', { amount: rupees(line.advanceDue) })} value={advance} onChange={setAdvance} placeholder="0" />}
           <NumberInput label={t('Anything else to take off (₹)')} value={other} onChange={setOther} placeholder="0" />

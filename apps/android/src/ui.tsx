@@ -133,3 +133,14 @@ export function Chips({ label, value, options, onChange, wrap = true, children }
     </div>
   )
 }
+
+/** One section of a long form: a titled card that holds the fields that belong together. */
+export function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="group" aria-label={title}>
+      <h3>{title}</h3>
+      {hint && <p className="hint">{hint}</p>}
+      {children}
+    </section>
+  )
+}

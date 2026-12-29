@@ -4,7 +4,7 @@ import {
   type Alteration, type AlterationView,
 } from '@shop/data'
 import { useLang } from '../lang'
-import { NumberInput, Problem, rupees, Screen, Sheet, toNumber, useAction, useLoad } from '../ui'
+import { Group, NumberInput, Problem, rupees, Screen, Sheet, toNumber, useAction, useLoad } from '../ui'
 import type { Session } from './Main'
 
 type Translate = (text: string, vars?: Record<string, string | number | null | undefined>) => string
@@ -219,29 +219,37 @@ function AlterationEdit({ session, order, onClose, onSaved }: { session: Session
   return (
     <Screen title={order ? t('Change the order') : t('New order')} onBack={onClose}>
       <form onSubmit={submit}>
-        <button type="button" className="dashed" onClick={() => setPicking(true)}>{customerId ? t('Choose another customer') : t('Choose a customer')}</button>
-        <label>{t('Customer name')}<input value={name} onChange={(e) => { setName(e.target.value); setCustomerId(null) }} required /></label>
-        <label>{t('Phone')}<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" /></label>
-        <label>{t('What is to be done')}<textarea value={work} onChange={(e) => setWork(e.target.value)} rows={2} required /></label>
-        <div className="chip-field" role="group" aria-label={t('Measurements')}>
-          <span className="chip-label">{t('Measurements')}</span>
-          <div className="chips wrap">
-            {common.map((label) => { const on = measures.some((m) => m.name === label && !m.custom); return <button key={label} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => toggleMeasure(label)}>{label}</button> })}
-            <button type="button" className="add" onClick={() => setMeasures((now) => [...now, { key: (measureKey += 1), name: '', value: '', custom: true }])}>{t('Other')}</button>
-          </div>
-          {measures.map((m) => (
-            <div key={m.key} className="measure-row">
-              {m.custom ? <input value={m.name} onChange={(e) => setMeasure(m.key, { name: e.target.value })} placeholder={t('Name')} aria-label={t('Name of the measurement')} /> : <span className="measure-name">{m.name}</span>}
-              <input value={m.value} onChange={(e) => setMeasure(m.key, { value: e.target.value })} inputMode="decimal" placeholder="38" aria-label={m.custom ? t('Measurement') : m.name} />
-              <button type="button" className="icon-btn" aria-label={t('Remove {name}', { name: m.name })} onClick={() => setMeasures((now) => now.filter((other) => other.key !== m.key))}>✕</button>
+        <Group title={t('Who it is for')}>
+          <button type="button" className="dashed" onClick={() => setPicking(true)}>{customerId ? t('Choose another customer') : t('Choose a customer')}</button>
+          <label>{t('Customer name')}<input value={name} onChange={(e) => { setName(e.target.value); setCustomerId(null) }} required /></label>
+          <label>{t('Phone')}<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" /></label>
+        </Group>
+        <Group title={t('The work')}>
+          <label>{t('What is to be done')}<textarea value={work} onChange={(e) => setWork(e.target.value)} rows={2} required /></label>
+          <div className="chip-field" role="group" aria-label={t('Measurements')}>
+            <span className="chip-label">{t('Measurements')}</span>
+            <div className="chips wrap">
+              {common.map((label) => { const on = measures.some((m) => m.name === label && !m.custom); return <button key={label} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => toggleMeasure(label)}>{label}</button> })}
+              <button type="button" className="add" onClick={() => setMeasures((now) => [...now, { key: (measureKey += 1), name: '', value: '', custom: true }])}>{t('Other')}</button>
             </div>
-          ))}
-        </div>
-        <NumberInput label={t('Charge (₹)')} value={charge} onChange={setCharge} placeholder="0" />
-        <NumberInput label={t('Advance noted (₹)')} value={advance} onChange={setAdvance} placeholder="0" />
-        <p className="hint">{t('Take the advance on a bill or in Customers › Money received so it reaches the cash register.')}</p>
-        <label>{t('Promised for')}<input type="date" value={promised} onChange={(e) => setPromised(e.target.value)} required /></label>
-        <label>{t('Note (optional)')}<input value={note} onChange={(e) => setNote(e.target.value)} /></label>
+            {measures.map((m) => (
+              <div key={m.key} className="measure-row">
+                {m.custom ? <input value={m.name} onChange={(e) => setMeasure(m.key, { name: e.target.value })} placeholder={t('Name')} aria-label={t('Name of the measurement')} /> : <span className="measure-name">{m.name}</span>}
+                <input value={m.value} onChange={(e) => setMeasure(m.key, { value: e.target.value })} inputMode="decimal" placeholder="38" aria-label={m.custom ? t('Measurement') : m.name} />
+                <button type="button" className="icon-btn" aria-label={t('Remove {name}', { name: m.name })} onClick={() => setMeasures((now) => now.filter((other) => other.key !== m.key))}>✕</button>
+              </div>
+            ))}
+          </div>
+        </Group>
+        <Group title={t('Charge and advance')}>
+          <NumberInput label={t('Charge (₹)')} value={charge} onChange={setCharge} placeholder="0" />
+          <NumberInput label={t('Advance noted (₹)')} value={advance} onChange={setAdvance} placeholder="0" />
+          <p className="hint">{t('Take the advance on a bill or in Customers › Money received so it reaches the cash register.')}</p>
+        </Group>
+        <Group title={t('When it is due')}>
+          <label>{t('Promised for')}<input type="date" value={promised} onChange={(e) => setPromised(e.target.value)} required /></label>
+          <label>{t('Note (optional)')}<input value={note} onChange={(e) => setNote(e.target.value)} /></label>
+        </Group>
         <Problem text={error} />
         <button className="primary" type="submit" disabled={busy}>{busy ? t('Please wait…') : t('Save')}</button>
       </form>
