@@ -1,6 +1,8 @@
 # Progress
 
-Read this at the start of every session and continue from "Next".
+Read this at the start of every session and continue from "Next". The
+owner's instructions are in [BRIEF.md](BRIEF.md); feature decisions and open
+questions are in [PARITY.md](PARITY.md).
 
 Old application (read only, never change):
 `/media/jishnu/addon/PROJECT/POS/Repo2/POS/supermarket-billing`
