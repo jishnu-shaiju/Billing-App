@@ -118,7 +118,7 @@ export class Users {
     if (!USER_ROLES.includes(input.role)) throw new ShopError('Choose a role.')
     const wrongPassword = validateNewPassword(input.password, username)
     if (wrongPassword) throw new ShopError(wrongPassword)
-    if (await tx.db.get('SELECT 1 FROM users WHERE username = ? AND deleted_at IS NULL', [username])) throw new ShopError(`The username "${username}" is taken.`)
+    if (await tx.db.get('SELECT 1 FROM users WHERE username = ? AND deleted_at IS NULL', [username])) throw new ShopError('The username "{username}" is taken.', { username })
     return insertRow(tx, 'users', {
       username, full_name: fullName, role: input.role, password_hash: await bcrypt.hash(input.password, PASSWORD_COST),
       must_change_password: bool(input.mustChangePassword), not_staff: bool(input.notStaff),

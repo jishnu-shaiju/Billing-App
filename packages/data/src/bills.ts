@@ -60,6 +60,8 @@ export interface BillLine {
   lineNo: number
   productId: string | null
   name: string
+  /** The product's Malayalam name now, for the receipt. */
+  nameMl: string | null
   unit: string | null
   hsn: string | null
   quantity: number
@@ -130,7 +132,7 @@ export async function openCashSessionId(ctx: Ctx): Promise<string | null> {
 }
 
 interface ProductRow {
-  id: string; name: string; unit: string; hsn: string | null; selling_price_paise: number; mrp_paise: number | null; purchase_price_paise: number; gst_rate: number; track_stock: number; active: number; stock: number | null
+  id: string; name: string; name_ml: string | null; unit: string; hsn: string | null; selling_price_paise: number; mrp_paise: number | null; purchase_price_paise: number; gst_rate: number; track_stock: number; active: number; stock: number | null
 }
 
 const rupees = (paise: number) => `₹${fromPaise(paise).toFixed(2)}`
@@ -150,31 +152,31 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
       if (!line.productId) {
         const name = String(line.customName ?? '').trim()
         if (!name) throw new ShopError('Give the item a name.')
-        if (name.length > MAX_CUSTOM_NAME) throw new ShopError(`An item name can have at most ${MAX_CUSTOM_NAME} characters.`)
-        if (!isValidQuantity(line.quantity)) throw new ShopError(`Enter a quantity for ${name}.`)
-        if (!Number.isFinite(unitPrice) || unitPrice <= 0) throw new ShopError(`Enter a price for ${name}.`)
+        if (name.length > MAX_CUSTOM_NAME) throw new ShopError('An item name can have at most {max} characters.', { max: MAX_CUSTOM_NAME })
+        if (!isValidQuantity(line.quantity)) throw new ShopError('Enter a quantity for {name}.', { name })
+        if (!Number.isFinite(unitPrice) || unitPrice <= 0) throw new ShopError('Enter a price for {name}.', { name })
         const gstRate = Number(line.gstRate ?? 0)
-        if (!GST_RATES.includes(gstRate)) throw new ShopError(`Choose a GST rate for ${name}.`)
-        if (!Number.isFinite(discount) || discount < 0) throw new ShopError(`The discount for ${name} is not a valid amount.`)
-        if (!senior && toPaise(discount) > 0) throw new ShopError(`A discount on ${name} needs a Manager's approval.`)
+        if (!GST_RATES.includes(gstRate)) throw new ShopError('Choose a GST rate for {name}.', { name })
+        if (!Number.isFinite(discount) || discount < 0) throw new ShopError('The discount for {name} is not a valid amount.', { name })
+        if (!senior && toPaise(discount) > 0) throw new ShopError("A discount on {name} needs a Manager's approval.", { name })
         lines.push({ product: null, name, unit: null, hsn: null, quantity: roundQty(line.quantity), unitPrice, discount, gstRate, mrp: null, cost: null })
         continue
       }
       const product = await tx.db.get<ProductRow>(
-        `SELECT p.id, p.name, p.unit, p.hsn, p.selling_price_paise, p.mrp_paise, p.purchase_price_paise, p.gst_rate, p.track_stock, p.active, s.total AS stock
+        `SELECT p.id, p.name, p.name_ml, p.unit, p.hsn, p.selling_price_paise, p.mrp_paise, p.purchase_price_paise, p.gst_rate, p.track_stock, p.active, s.total AS stock
          FROM products p LEFT JOIN stock_levels s ON s.product_id = p.id WHERE p.id = ? AND p.deleted_at IS NULL`,
         [line.productId],
       )
       if (!product) throw new ShopError('An item on this bill is no longer in Products. Remove it and add it again.')
-      if (product.active !== 1) throw new ShopError(`${product.name} is no longer sold.`)
-      if (!isValidQuantity(line.quantity)) throw new ShopError(`Enter a quantity for ${product.name}.`)
-      if (!Number.isFinite(unitPrice) || unitPrice < 0) throw new ShopError(`The price for ${product.name} is not a valid amount.`)
-      if (!Number.isFinite(discount) || discount < 0) throw new ShopError(`The discount for ${product.name} is not a valid amount.`)
+      if (product.active !== 1) throw new ShopError('{name} is no longer sold.', { name: product.name })
+      if (!isValidQuantity(line.quantity)) throw new ShopError('Enter a quantity for {name}.', { name: product.name })
+      if (!Number.isFinite(unitPrice) || unitPrice < 0) throw new ShopError('The price for {name} is not a valid amount.', { name: product.name })
+      if (!Number.isFinite(discount) || discount < 0) throw new ShopError('The discount for {name} is not a valid amount.', { name: product.name })
       const pricePaise = toPaise(unitPrice)
-      if (product.mrp_paise && product.mrp_paise > 0 && pricePaise > product.mrp_paise) throw new ShopError(`The price ${rupees(pricePaise)} for ${product.name} is above its MRP ${rupees(product.mrp_paise)}.`)
+      if (product.mrp_paise && product.mrp_paise > 0 && pricePaise > product.mrp_paise) throw new ShopError('The price {price} for {name} is above its MRP {mrp}.', { price: rupees(pricePaise), name: product.name, mrp: rupees(product.mrp_paise) })
       if (!senior) {
-        if (pricePaise !== product.selling_price_paise) throw new ShopError(`Changing the price of ${product.name} needs a Manager's approval.`)
-        if (toPaise(discount) > 0) throw new ShopError(`A discount on ${product.name} needs a Manager's approval.`)
+        if (pricePaise !== product.selling_price_paise) throw new ShopError("Changing the price of {name} needs a Manager's approval.", { name: product.name })
+        if (toPaise(discount) > 0) throw new ShopError("A discount on {name} needs a Manager's approval.", { name: product.name })
       }
       lines.push({ product, name: product.name, unit: product.unit, hsn: product.hsn, quantity: roundQty(line.quantity), unitPrice, discount, gstRate: Number(product.gst_rate) || 0, mrp: product.mrp_paise && product.mrp_paise > 0 ? fromPaise(product.mrp_paise) : null, cost: fromPaise(product.purchase_price_paise) })
     }
@@ -190,7 +192,7 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
       }
       for (const { product, qty } of wanted.values()) {
         const have = product.stock ?? 0
-        if (qty > have) throw new ShopError(`Only ${fromMilli(Math.max(have, 0))} ${product.unit} of ${product.name} in stock.`)
+        if (qty > have) throw new ShopError('Only {have} {unit} of {name} in stock.', { have: fromMilli(Math.max(have, 0)), unit: product.unit, name: product.name })
       }
     }
 
@@ -198,7 +200,7 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
     if (!Number.isFinite(billDiscount) || billDiscount < 0) throw new ShopError('The discount is not a valid amount.')
     const itemDiscount = lines.reduce((sum, line) => sum + line.discount, 0)
     if (!senior && discountNeedsApproval(billDiscount + itemDiscount, grossOfLines(lines), settings.discountApprovalPercent)) {
-      throw new ShopError(`A discount above ${settings.discountApprovalPercent}% needs a Manager's approval.`)
+      throw new ShopError("A discount above {percent}% needs a Manager's approval.", { percent: settings.discountApprovalPercent })
     }
 
     const bill = calculateBill(lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount, gstSlab: l.gstRate })), billDiscount, { roundOff: settings.roundOff })
@@ -237,7 +239,7 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
       if (!customer) throw new ShopError('A sale without a customer must be paid in full. Choose a customer to leave an amount unpaid.')
       const after = toPaise(await customerBalance(tx, customer.id)) + duePaise
       if (customer.credit_limit_paise > 0 && after > customer.credit_limit_paise && !senior) {
-        throw new ShopError(`${customer.name} would owe ${rupees(after)}, above the credit limit of ${rupees(customer.credit_limit_paise)}. A Manager must approve.`)
+        throw new ShopError('{name} would owe {after}, above the credit limit of {limit}. A Manager must approve.', { name: customer.name, after: rupees(after), limit: rupees(customer.credit_limit_paise) })
       }
     }
 
@@ -264,7 +266,7 @@ export async function saveBill(ctx: Ctx, actor: Actor, input: BillInput): Promis
       if (line.product && line.product.track_stock === 1) {
         await addStockMovement(tx, actor, { productId: line.product.id, quantity: -result.quantity, kind: 'sale', refTable: 'invoices', refId: invoiceId, unitCost: line.cost })
       }
-      savedLines.push({ id, lineNo: i + 1, productId: line.product?.id ?? null, name: line.name, unit: line.unit, hsn: line.hsn, quantity: result.quantity, unitPrice: result.unitPrice, mrp: line.mrp, discount: result.discount, gstRate: line.gstRate, taxable: result.taxable, tax: result.tax, total: result.total })
+      savedLines.push({ id, lineNo: i + 1, productId: line.product?.id ?? null, name: line.name, nameMl: line.product?.name_ml ?? null, unit: line.unit, hsn: line.hsn, quantity: result.quantity, unitPrice: result.unitPrice, mrp: line.mrp, discount: result.discount, gstRate: line.gstRate, taxable: result.taxable, tax: result.tax, total: result.total })
     }
 
     const at = now.toISOString()
@@ -337,8 +339,8 @@ export async function getBill(ctx: Ctx, id: string): Promise<Bill | null> {
     [id],
   )
   if (!row) return null
-  const lines = await ctx.db.all<{ id: string; line_no: number; product_id: string | null; name: string; unit: string | null; hsn: string | null; qty_m: number; unit_price_paise: number; mrp_paise: number | null; discount_paise: number; gst_rate: number; taxable_paise: number; tax_paise: number; total_paise: number }>(
-    'SELECT id, line_no, product_id, name, unit, hsn, qty_m, unit_price_paise, mrp_paise, discount_paise, gst_rate, taxable_paise, tax_paise, total_paise FROM invoice_items WHERE invoice_id = ? AND deleted_at IS NULL ORDER BY line_no',
+  const lines = await ctx.db.all<{ id: string; line_no: number; product_id: string | null; name: string; name_ml: string | null; unit: string | null; hsn: string | null; qty_m: number; unit_price_paise: number; mrp_paise: number | null; discount_paise: number; gst_rate: number; taxable_paise: number; tax_paise: number; total_paise: number }>(
+    'SELECT l.id, l.line_no, l.product_id, l.name, p.name_ml, l.unit, l.hsn, l.qty_m, l.unit_price_paise, l.mrp_paise, l.discount_paise, l.gst_rate, l.taxable_paise, l.tax_paise, l.total_paise FROM invoice_items l LEFT JOIN products p ON p.id = l.product_id WHERE l.invoice_id = ? AND l.deleted_at IS NULL ORDER BY l.line_no',
     [id],
   )
   // A cancelled bill has a minus row for every payment; show the payments as they were made.
@@ -348,7 +350,7 @@ export async function getBill(ctx: Ctx, id: string): Promise<Bill | null> {
   )
   return {
     ...toSummary(row), customerPhone: row.customer_phone, tax: fromPaise(row.tax_paise), discount: fromPaise(row.discount_paise), roundOff: fromPaise(row.round_off_paise), change: 0, notes: row.notes,
-    lines: lines.map((l) => ({ id: l.id, lineNo: l.line_no, productId: l.product_id, name: l.name, unit: l.unit, hsn: l.hsn, quantity: fromMilli(l.qty_m), unitPrice: fromPaise(l.unit_price_paise), mrp: l.mrp_paise === null ? null : fromPaise(l.mrp_paise), discount: fromPaise(l.discount_paise), gstRate: l.gst_rate, taxable: fromPaise(l.taxable_paise), tax: fromPaise(l.tax_paise), total: fromPaise(l.total_paise) })),
+    lines: lines.map((l) => ({ id: l.id, lineNo: l.line_no, productId: l.product_id, name: l.name, nameMl: l.name_ml, unit: l.unit, hsn: l.hsn, quantity: fromMilli(l.qty_m), unitPrice: fromPaise(l.unit_price_paise), mrp: l.mrp_paise === null ? null : fromPaise(l.mrp_paise), discount: fromPaise(l.discount_paise), gstRate: l.gst_rate, taxable: fromPaise(l.taxable_paise), tax: fromPaise(l.tax_paise), total: fromPaise(l.total_paise) })),
     payments: payments.map((p) => ({ method: p.method, amount: fromPaise(p.amount_paise), reference: p.reference, at: p.at })),
   }
 }

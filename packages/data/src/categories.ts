@@ -66,7 +66,7 @@ function columns(input: Partial<CategoryInput>) {
 async function assertNameFree(ctx: Ctx, name: string, exceptId?: string): Promise<void> {
   if (!name) throw new ShopError('Type a name for the category.')
   const clash = await ctx.db.get<{ id: string }>('SELECT id FROM categories WHERE name = ? AND deleted_at IS NULL AND id <> ?', [name, exceptId ?? ''])
-  if (clash) throw new ShopError(`A category named "${name}" already exists.`)
+  if (clash) throw new ShopError('A category named "{name}" already exists.', { name })
 }
 
 export async function createCategory(ctx: Ctx, actor: Actor, input: CategoryInput): Promise<string> {
@@ -94,7 +94,7 @@ export async function deleteCategory(ctx: Ctx, actor: Actor, id: string, movePro
   await inTransaction(ctx, async (tx) => {
     const used = (await tx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM products WHERE category_id = ? AND deleted_at IS NULL', [id]))?.n ?? 0
     if (used > 0) {
-      if (!moveProductsTo || moveProductsTo === id) throw new ShopError(`This category has ${used} products. Choose where to move them.`)
+      if (!moveProductsTo || moveProductsTo === id) throw new ShopError('This category has {used} products. Choose where to move them.', { used })
       const target = await tx.db.get<{ id: string }>('SELECT id FROM categories WHERE id = ? AND deleted_at IS NULL', [moveProductsTo])
       if (!target) throw new ShopError('The category to move the products to no longer exists.')
       await tx.db.run('UPDATE products SET category_id = ?, updated_at = ?, device_id = ? WHERE category_id = ? AND deleted_at IS NULL', [moveProductsTo, tx.now().toISOString(), tx.device.id, id])

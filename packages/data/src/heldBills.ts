@@ -46,7 +46,7 @@ export async function holdBill(ctx: Ctx, actor: Actor, input: HeldBillInput, id?
   }
   if (input.kind === 'parked') {
     const row = await ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM held_bills WHERE kind = 'parked' AND deleted_at IS NULL AND device_id = ?", [ctx.device.id])
-    if ((row?.n ?? 0) >= MAX_PARKED_BILLS) throw new ShopError(`At most ${MAX_PARKED_BILLS} bills can wait at once. Finish one first.`)
+    if ((row?.n ?? 0) >= MAX_PARKED_BILLS) throw new ShopError('At most {max} bills can wait at once. Finish one first.', { max: MAX_PARKED_BILLS })
   }
   const now = ctx.now()
   const reference = input.reference ?? `${input.kind === 'parked' ? 'PARK' : 'HOLD'}-${pad(now.getDate())}${pad(now.getMonth() + 1)}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`

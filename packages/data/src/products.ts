@@ -106,10 +106,10 @@ function priceError(selling: number, mrp: number | null | undefined, purchase: n
 
 async function assertCodesFree(ctx: Ctx, barcode: string, itemCode: string | null, exceptId = ''): Promise<void> {
   const byBarcode = await ctx.db.get<{ name: string }>('SELECT name FROM products WHERE barcode = ? AND deleted_at IS NULL AND id <> ?', [barcode, exceptId])
-  if (byBarcode) throw new ShopError(`The barcode ${barcode} is already on "${byBarcode.name}".`)
+  if (byBarcode) throw new ShopError('The barcode {barcode} is already on "{name}".', { barcode, name: byBarcode.name })
   if (itemCode) {
     const byCode = await ctx.db.get<{ name: string }>('SELECT name FROM products WHERE item_code = ? AND deleted_at IS NULL AND id <> ?', [itemCode, exceptId])
-    if (byCode) throw new ShopError(`The code ${itemCode} is already on "${byCode.name}".`)
+    if (byCode) throw new ShopError('The code {itemCode} is already on "{name}".', { itemCode, name: byCode.name })
   }
 }
 

@@ -19,11 +19,19 @@ export interface Actor {
   name: string
 }
 
-/** A message that can be shown to the person as it is. */
+/**
+ * A message that can be shown to the person as it is. `template` is the
+ * English sentence with {placeholders}; a screen translates the template and
+ * then fills in `vars`, so names and amounts survive the translation.
+ */
 export class ShopError extends Error {
-  constructor(message: string) {
-    super(message)
+  readonly template: string
+  readonly vars: Record<string, string | number> | undefined
+  constructor(template: string, vars?: Record<string, string | number>) {
+    super(vars ? template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole)) : template)
     this.name = 'ShopError'
+    this.template = template
+    this.vars = vars
   }
 }
 
