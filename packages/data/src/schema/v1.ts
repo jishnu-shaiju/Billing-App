@@ -1,4 +1,9 @@
 import type { Migration } from '../migrate'
+import { CASH_PART } from './cash'
+import { STAMPS } from './part'
+import { PURCHASES_PART } from './purchases'
+import { SALES_PART } from './sales'
+import { STAFF_PART } from './staff'
 
 /*
  * Schema version 1.
@@ -20,13 +25,11 @@ import type { Migration } from '../migrate'
  *   can be thrown away and rebuilt from the rows at any time.
  */
 
-const STAMPS = `created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  deleted_at TEXT,
-  device_id TEXT NOT NULL`
+const PARTS = [PURCHASES_PART, CASH_PART, SALES_PART, STAFF_PART]
 
 /** Tables that hold shop records and will be synced in phase two. */
-export const SHOP_TABLES = [
+/** The tables of the first stages, written out below. */
+export const BASE_TABLES = [
   'devices',
   'users',
   'user_permissions',
@@ -47,6 +50,8 @@ export const SHOP_TABLES = [
   'cash_sessions',
   'cash_movements',
 ] as const
+
+export const SHOP_TABLES: readonly string[] = [...BASE_TABLES, ...PARTS.flatMap((part) => part.tables)]
 
 /** Tables that belong to this phone only and never leave it. */
 export const LOCAL_TABLES = ['schema_migrations', 'local_meta', 'stock_levels', 'customer_balances', 'supplier_balances', 'print_jobs', 'backup_log'] as const
@@ -469,6 +474,8 @@ CREATE TABLE held_bills (
   ${STAMPS}
 );
 CREATE INDEX held_bills_kind ON held_bills (kind, created_at);
+
+${PARTS.map((part) => part.sql).join('\n')}
 
 -- Kept on this phone only ----------------------------------------------------
 

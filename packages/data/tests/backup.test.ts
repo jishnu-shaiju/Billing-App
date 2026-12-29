@@ -6,7 +6,7 @@ import {
 } from '../src/backup'
 import { betterSqliteDriver } from '../src/drivers/betterSqlite'
 import {
-  LOCAL_TABLES, MIGRATIONS, SHOP_TABLES, ShopError, Users, checkTotals, ensureDevice, insertRow, migrate, newId, nextBillNumber, openDatabase, previewBillNumber, saveSettings, shopContext,
+  BASE_TABLES, LOCAL_TABLES, MIGRATIONS, SHOP_TABLES, ShopError, Users, checkTotals, ensureDevice, insertRow, migrate, newId, nextBillNumber, openDatabase, previewBillNumber, saveSettings, shopContext,
   softDelete, type Actor, type Ctx, type Migration, type SqlDriver,
 } from '../src/index'
 
@@ -161,7 +161,7 @@ describe('restore onto a new phone', () => {
   }, 60_000)
 
   it('has something in every shop table and several pages for the large ones', async () => {
-    for (const table of SHOP_TABLES) expect(summary.counts[table], table).toBeGreaterThan(0)
+    for (const table of BASE_TABLES) expect(summary.counts[table], table).toBeGreaterThan(0)
     expect(summary.rows).toBe(await shopRows(shop.db))
     expect(summary.header.totalRows).toBe(summary.rows)
     // 5 rows to a page: 24 stock movements alone need 5 frames.
